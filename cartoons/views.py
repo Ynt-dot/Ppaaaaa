@@ -10,6 +10,8 @@ import re
 import time
 from collections import Counter
 from .utils import create_gif_from_frames, create_avatar_gif, validate_frames
+from . import ratelimit
+from django.contrib.auth.views import PasswordResetView
 from django.contrib.auth import login, update_session_auth_hash
 from django.contrib.auth.forms import PasswordChangeForm
 from django.contrib.auth.decorators import login_required
@@ -1095,6 +1097,10 @@ def _create_comment(request, cartoon=None, page=''):
         return JsonResponse(
             {'error': 'Войдите, чтобы оставить комментарий'}, status=403)
 
+    limited = ratelimit.hit(request, 'comment')
+    if limited:
+        return JsonResponse({'error': limited}, status=429)
+
     if cartoon and cartoon.author_id and UserBlock.objects.filter(
             blocker_id=cartoon.author_id, blocked=request.user).exists():
         return JsonResponse(
@@ -1331,12 +1337,37 @@ def set_comment_sort(request):
     return JsonResponse({'sort': sort})
 
 
+def _is_background_save(request):
+    """Редактор сохраняет мульт фоновым запросом (XMLHttpRequest), без
+    ухода со страницы - ему отвечаем JSON, а не страницей."""
+    return request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+
+
+def _editor_error(request, cartoon, message, status=400):
+    """Ошибка сохранения мульта. Фоновому сохранению - JSON: редактор
+    покажет сообщение, а нарисованное останется на месте. Обычной
+    отправке формы - страница редактора с ошибкой, как раньше."""
+    if _is_background_save(request):
+        return JsonResponse({'error': message}, status=status)
+    return render(request, 'cartoons/editor.html', {
+        'cartoon': cartoon,
+        'error': message,
+    }, status=429 if status == 429 else 200)
+
+
 def editor(request, pk=None):
     if pk:
         cartoon = get_object_or_404(Cartoon, pk=pk)
         if cartoon.author != request.user:
+            if request.method == 'POST' and _is_background_save(request):
+                return JsonResponse(
+                    {'error': 'Это не ваш мульт'}, status=403)
             return redirect('index')
         if cartoon.used_as_avatar.exists():
+            if request.method == 'POST' and _is_background_save(request):
+                return JsonResponse(
+                    {'error': 'Мульт стоит аватаром - его нельзя менять'},
+                    status=403)
             return redirect('detail', pk=pk)
     else:
         cartoon = None
@@ -1357,6 +1388,9 @@ def editor(request, pk=None):
 
     if request.method == 'POST':
         save_started = time.monotonic()
+        limited = ratelimit.hit(request, 'cartoon_save')
+        if limited:
+            return _editor_error(request, cartoon, limited, status=429)
         title = request.POST.get('title', '')[:100]
         fps_str = request.POST.get('fps', '10')
         frames_json = request.POST.get('frames')
@@ -1376,10 +1410,8 @@ def editor(request, pk=None):
             if fps < 1 or fps > 30:
                 raise ValueError
         except (ValueError, TypeError):
-            return render(request, 'cartoons/editor.html', {
-                'cartoon': cartoon,
-                'error': 'FPS должен быть целым числом от 1 до 30'
-            })
+            return _editor_error(
+                request, cartoon, 'FPS должен быть целым числом от 1 до 30')
 
         # Преобразуем теги из JSON и валидируем содержимое
         try:
@@ -1389,10 +1421,7 @@ def editor(request, pk=None):
         tags = _clean_tags(tags)
 
         if not title or not frames_json:
-            return render(request, 'cartoons/editor.html', {
-                'cartoon': cartoon,
-                'error': 'Не хватает данных'
-            })
+            return _editor_error(request, cartoon, 'Не хватает данных')
 
         try:
             frames_data = json.loads(frames_json)
@@ -1400,19 +1429,15 @@ def editor(request, pk=None):
             frames_data = None
 
         if isinstance(frames_data, list) and len(frames_data) > 5000:
-            return render(request, 'cartoons/editor.html', {
-                'cartoon': cartoon,
-                'error': 'Слишком много кадров. Максимум 5000 кадров.'
-            })
+            return _editor_error(
+                request, cartoon,
+                'Слишком много кадров. Максимум 5000 кадров.')
 
         # Каждый кадр - настоящий PNG не больше холста (см. validate_frames):
         # кадры выводятся на страницы, а сервер их распаковывает.
         frames_error = validate_frames(frames_data)
         if frames_error:
-            return render(request, 'cartoons/editor.html', {
-                'cartoon': cartoon,
-                'error': frames_error
-            })
+            return _editor_error(request, cartoon, frames_error)
 
         if cartoon:
             cartoon.title = title
@@ -1468,6 +1493,9 @@ def editor(request, pk=None):
                 'тело запроса %.1f МБ', cartoon.pk, elapsed, len(frames_data),
                 len(frames_json) / 1024 / 1024)
 
+        if _is_background_save(request):
+            return JsonResponse(
+                {'redirect_url': reverse('detail', args=[cartoon.pk])})
         return redirect('detail', pk=cartoon.pk)
 
     # Фоны кадров при открытии редактора: у правки - свои, у
@@ -1503,10 +1531,26 @@ def editor(request, pk=None):
     return render(request, 'cartoons/editor.html', context)
 
 
+class RateLimitedPasswordResetView(PasswordResetView):
+    """Стандартный сброс пароля Django + лимит: иначе через форму
+    можно было бы без конца слать письма на чужой адрес."""
+
+    def form_valid(self, form):
+        limited = ratelimit.hit(self.request, 'password_reset')
+        if limited:
+            form.add_error(None, limited)
+            return self.form_invalid(form)
+        return super().form_valid(form)
+
+
 def register(request):
     if request.method == 'POST':
         form = CustomUserCreationForm(request.POST)
-        if form.is_valid():
+        limited = (ratelimit.hit(request, 'register')
+                   if form.is_valid() else None)
+        if limited:
+            form.add_error(None, limited)
+        elif form.is_valid():
             try:
                 with transaction.atomic():
                     user = form.save(commit=False)

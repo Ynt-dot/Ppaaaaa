@@ -16,6 +16,8 @@ DATABASES = {
     }
 }
 
+# Свой случайный ключ для каждого сервера, никому не показывать. Сгенерировать:
+# python -c "from django.core.management.utils import get_random_secret_key as k; print(k())"
 SECRET_KEY = 'your-secret-key-here'
 
 STATIC_ROOT = os.path.join(BASE_DIR, 'static')
@@ -45,3 +47,27 @@ DISCORD_ADMIN_USER_ID = 123456789012345678   # ваш ID
 # в Discord не летит. Можно указать тот же URL, что и выше, или
 # отдельный канал.
 DISCORD_LOG_WEBHOOK_URL = 'https://discord.com/api/webhooks/...'   # ваш URL
+
+# Максимальный размер запроса. Редактор отправляет мульт целиком - все
+# кадры PNG в base64, ~200 КБ на кадр. Умолчание Django (2.5 МБ) - это
+# всего ~12 кадров, поэтому поднимаем: 100 МБ - примерно 500 кадров.
+DATA_UPLOAD_MAX_MEMORY_SIZE = 100 * 1024 * 1024
+
+# Ограничение частоты (сохранение мультов, комментарии, регистрация,
+# сброс пароля) - лимиты в cartoons/ratelimit.py. Включено по умолчанию;
+# отключить целиком:
+# RATE_LIMIT_ENABLED = False
+
+# HTTPS - только на сервере (при DEBUG = False): локально сайт работает
+# по http://, и с этими настройками перестал бы работать вход.
+if not DEBUG:
+    # cookie сессии и CSRF уходят только по защищённому соединению
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    # http:// -> https:// (если хостинг уже перенаправляет сам - не мешает).
+    # Если после включения "слишком много переадресаций" - уберите строку:
+    # значит, хостинг не сообщает Django, что запрос пришёл по https.
+    SECURE_SSL_REDIRECT = True
+    # HSTS: браузер сам ходит на сайт только по https. Начните с часа
+    # (3600) и, если всё работает, поднимите до года (31536000).
+    SECURE_HSTS_SECONDS = 3600

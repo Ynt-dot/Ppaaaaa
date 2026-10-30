@@ -337,3 +337,20 @@ class Favorite(models.Model):
     class Meta:
         unique_together = [('user', 'cartoon')]
         ordering = ['-created_at']
+
+
+class RateLimitEvent(models.Model):
+    """Одно совершённое действие для ограничения частоты запросов (см.
+    cartoons/ratelimit.py): key - "действие:кто" (аккаунт или IP).
+    Хранится в базе, а не в кэше: на хостинге несколько процессов
+    Django, у каждого был бы свой счётчик. Старые записи удаляются
+    сами (ratelimit.py), их хватает на сутки."""
+    key = models.CharField(max_length=150)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=['key', 'created_at'],
+                         name='ratelimit_key_time_idx'),
+            models.Index(fields=['created_at'], name='ratelimit_time_idx'),
+        ]

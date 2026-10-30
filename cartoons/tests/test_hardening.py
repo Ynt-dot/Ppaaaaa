@@ -19,7 +19,8 @@ XSS = '</script><script>window.__pwned=1</script>'
 def image_frame(fmt='PNG', size=(4, 4), mode='RGBA', mime='image/png'):
     buf = BytesIO()
     Image.new(mode, size).save(buf, fmt)
-    return 'data:%s;base64,%s' % (mime, base64.b64encode(buf.getvalue()).decode())
+    encoded = base64.b64encode(buf.getvalue()).decode()
+    return 'data:%s;base64,%s' % (mime, encoded)
 
 
 class FramesXssTests(TestCase):

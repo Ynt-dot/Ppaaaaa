@@ -4,6 +4,7 @@ from django.dispatch import receiver
 from axes.signals import user_locked_out
 from django.core.mail import send_mail
 from django.conf import settings
+from django.urls import reverse
 from django.utils import timezone
 
 logger = logging.getLogger(__name__)
@@ -43,25 +44,23 @@ def send_discord_webhook(title, description, color=0xff0000,
 
 @receiver(user_locked_out)
 def notify_lockout(sender, request, username, ip_address, **kwargs):
-    now = timezone.now()
-    if username:
-        subject = f"Блокировка пользователя {username} на сайте"
-        message = f"Пользователь {username} заблокирован из-за множества неуда\
-чных попыток входа.\nIP: {ip_address}\nВремя: {now}"
-        discord_title = "🚨 Блокировка пользователя"
-        discord_description = f"**Пользователь:** {username}\n**IP:** \
-{ip_address}\n**Время:** {now}"
-        discord_color = 0xff0000
-    else:
-        subject = f"Блокировка IP-адреса {ip_address} на сайте"
-        message = f"IP {ip_address} заблокирован из-за множества неудачных поп\
-ыток входа.\nВремя: {now}"
-        discord_title = "🚨 Блокировка IP"
-        discord_description = f"**IP-адрес:** {ip_address}\n**Время:** {now}"
-        discord_color = 0xff5500
+    """Сообщает о блокировке входа (axes) в Discord и на почту
+    администратора - БЕЗ логина и IP: это персональные данные, а Discord
+    и почтовый ящик администратора - сторонние (часто зарубежные)
+    сервисы. Кого и откуда заблокировали - в админке, в журнале попыток
+    входа axes: он хранится на нашем сервере."""
+    now = timezone.now().strftime('%d.%m.%Y %H:%M UTC')
+    log_url = (settings.SITE_URL
+               + reverse('admin:axes_accessattempt_changelist'))
+    subject = 'Блокировка входа на сайте'
+    message = (f'Сработала блокировка после множества неудачных попыток '
+               f'входа.\nВремя: {now}\nКого и откуда заблокировали - '
+               f'в журнале попыток входа: {log_url}')
+    discord_description = (f'**Время:** {now}\nКого и откуда - в журнале '
+                           f'попыток входа: {log_url}')
 
     send_mail(subject, message, settings.DEFAULT_FROM_EMAIL, [
         settings.ADMIN_EMAIL], fail_silently=True)
-    send_discord_webhook(discord_title, discord_description,
-                         color=discord_color, mention_user_id=getattr(
+    send_discord_webhook('🚨 Блокировка входа', discord_description,
+                         color=0xff0000, mention_user_id=getattr(
                              settings, 'DISCORD_ADMIN_USER_ID', None))

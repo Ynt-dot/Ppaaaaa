@@ -41,16 +41,23 @@ trol'}))
         if User.objects.filter(email=email).exists():
             raise ValidationError('Пользователь с таким email уже существует.')
 
-        # Проверка через API
+        # Проверка через внешний сервис (упомянут в политике
+        # конфиденциальности, раздел 3). Адрес - через params: requests
+        # сам экранирует его в ссылке, иначе "&" или "#" в адресе меняли бы
+        # запрос.
         try:
-            api_url = f"https://rapid-email-verifier.fly.dev/api/validate?emai\
-l={email}"
-            response = requests.get(api_url, timeout=5)
+            response = requests.get(
+                'https://rapid-email-verifier.fly.dev/api/validate',
+                params={'email': email}, timeout=5)
             response.raise_for_status()
             data = response.json()
-        except requests.exceptions.RequestException:
-            # Если API недоступен, просто логируем и пропускаем проверку
-            logger.warning(f"Email verification API failed for {email}")
+        except (requests.exceptions.RequestException, ValueError):
+            # Сервис недоступен или ответил не JSON - пропускаем проверку.
+            # В лог - только домен: адрес целиком - персональные данные.
+            logger.warning('Email verification API failed for domain %s',
+                           email.rsplit('@', 1)[-1])
+            return email
+        if not isinstance(data, dict):
             return email
 
         # Анализ результата API

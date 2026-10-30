@@ -1,11 +1,53 @@
 import logging
+import os
+import traceback
 
 import requests
 from django.conf import settings
 
 
+def _code_location(filename, lineno, func):
+    """Место в коде: путь от корня проекта или, для библиотек, последние
+    части пути (например django/core/handlers/exception.py)."""
+    base = str(settings.BASE_DIR)
+    try:
+        if os.path.commonpath([os.path.abspath(filename), base]) == base:
+            path = os.path.relpath(filename, base)
+        else:
+            path = os.path.join(*os.path.normpath(filename).split(os.sep)[-3:])
+    except ValueError:  # другие диски на Windows и т.п.
+        path = os.path.basename(filename)
+    return '%s:%s (%s)' % (path.replace(os.sep, '/'), lineno, func)
+
+
+def safe_summary(record):
+    """Краткое описание записи лога БЕЗ персональных данных: тип ошибки и
+    место в коде. Текст сообщения, адрес страницы и текст исключения в
+    Discord не уходят - в них бывают логины, поисковые запросы и прочий
+    ввод пользователей (а Discord - зарубежный сервис). Полная запись
+    остаётся в logs/django.log на сервере."""
+    status = getattr(record, 'status_code', None)
+    prefix = 'Ошибка %s: ' % status if status else ''
+    if record.exc_info and record.exc_info[0] is not None:
+        exc_type, _exc, tb = record.exc_info
+        frames = traceback.extract_tb(tb)
+        # ближе всего к сути - последний кадр из кода сайта, а не из Django
+        base = str(settings.BASE_DIR)
+        ours = [f for f in frames
+                if os.path.abspath(f.filename).startswith(base)
+                and 'site-packages' not in f.filename]
+        frame = (ours or frames or [None])[-1]
+        where = (_code_location(frame.filename, frame.lineno, frame.name)
+                 if frame else '?')
+        return '%s%s в %s' % (prefix, exc_type.__name__, where)
+    where = _code_location(record.pathname, record.lineno, record.funcName)
+    return '%sзапись %s в %s' % (prefix, record.levelname, where)
+
+
 class DiscordLogHandler(logging.Handler):
-    """Отправляет отформатированные записи лога в Discord-вебхук.
+    """Сообщает в Discord-вебхук об ошибках - кратко и без персональных
+    данных (см. safe_summary): что за ошибка и где в коде, а подробности
+    смотреть в logs/django.log на сервере.
 
     Отдельно от DISCORD_WEBHOOK_URL, который используется для алертов
     о блокировке axes (cartoons/signals.py) - читает свой собственный
@@ -25,18 +67,16 @@ class DiscordLogHandler(logging.Handler):
             return
 
         try:
-            message = self.format(record)
+            summary = safe_summary(record)
         except Exception:
-            return
-
-        if len(message) > 3800:
-            message = message[:3800] + '\n... (обрезано)'
+            summary = 'запись %s (подробности не разобраны)' % record.levelname
 
         color = 0xff0000 if record.levelno >= logging.ERROR else 0xffaa00
         payload = {
             'embeds': [{
                 'title': f'{record.levelname}: {record.name}',
-                'description': f'```\n{message}\n```',
+                'description': (
+                    f'{summary}\nПодробности - в logs/django.log на сервере'),
                 'color': color,
             }],
         }

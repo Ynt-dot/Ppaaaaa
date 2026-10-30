@@ -19,8 +19,14 @@ from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
 
+from cartoons import views as cartoon_views
+
 urlpatterns = [
     path('admin/', admin.site.urls),
+    # сброс пароля - своя версия с ограничением частоты (до стандартных)
+    path('accounts/password_reset/',
+         cartoon_views.RateLimitedPasswordResetView.as_view(),
+         name='password_reset'),
     path('accounts/', include('django.contrib.auth.urls')),
     path('', include('cartoons.urls')),
 ]
