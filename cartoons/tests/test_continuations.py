@@ -45,13 +45,13 @@ class ContinueEditorPrefillTests(TestCase):
             reverse('editor_create'), {'continue': self.cartoon.pk})
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.context['continuation_of'], self.cartoon.pk)
-        self.assertIn(PNG_FRAME, resp.context['frames_json'])
+        self.assertIn(PNG_FRAME, resp.context['frames'])
 
     def test_anonymous_can_open_continue_editor(self):
         resp = self.client.get(
             reverse('editor_create'), {'continue': self.cartoon.pk})
         self.assertEqual(resp.status_code, 200)
-        self.assertIn(PNG_FRAME, resp.context['frames_json'])
+        self.assertIn(PNG_FRAME, resp.context['frames'])
 
     def test_missing_source_falls_back_to_blank_editor(self):
         resp = self.client.get(

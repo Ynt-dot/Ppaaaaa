@@ -25,7 +25,7 @@
 <div class="row">
     <div class="col-md-8">
 
-        {% if frames_json %}
+        {% if frames %}
         <div class="card shadow mb-3">
             <img id="frame-display" src="" alt="Кадр" class="card-img-top frame-display-img">
             <div class="card-footer">
@@ -197,10 +197,13 @@
 {% endblock %}
 
 {% block extra_scripts %}
-{% if frames_json %}
+{% if frames %}
+{# кадры - только через json_script: он экранирует </script> внутри данных #}
+{{ frames|json_script:"frames-data" }}
 {{ frame_backgrounds|json_script:"frame-backgrounds-data" }}
 <script>
-    window.framesData = {{ frames_json|safe }};
+    window.framesData = JSON.parse(
+        document.getElementById('frames-data').textContent);
     window.frameBackgrounds = JSON.parse(
         document.getElementById('frame-backgrounds-data').textContent);
     window.fps = {{ cartoon.fps }};

@@ -175,9 +175,11 @@
 {% block extra_scripts %}
 {# фоны кадров (#000000 / #ffffff) параллельно framesData; у нового мульта - один чёрный #}
 {{ frame_backgrounds|json_script:"frame-backgrounds-data" }}
-{% if frames_json %}
+{% if frames %}
+{# кадры - только через json_script: он экранирует </script> внутри данных #}
+{{ frames|json_script:"frames-data" }}
 <script>
-    var framesData = {{ frames_json|safe }};
+    var framesData = JSON.parse(document.getElementById('frames-data').textContent);
     var currentFps = {{ cartoon.fps|default:10 }};
 </script>
 {% endif %}

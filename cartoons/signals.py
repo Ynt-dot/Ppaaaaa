@@ -15,11 +15,14 @@ def send_discord_webhook(title, description, color=0xff0000,
     if not webhook_url:
         return
 
+    # timeout: вебхук шлётся прямо из обработки входа - зависший Discord
+    # не должен вешать запрос пользователя.
     # Если указан ID пользователя, отправляем отдельное сообщение с упоминанием
     if mention_user_id:
         mention_text = f"<@{mention_user_id}>"
         try:
-            requests.post(webhook_url, data={'content': mention_text})
+            requests.post(webhook_url, data={'content': mention_text},
+                          timeout=5)
         except Exception as e:
             logger.error(f"Discord mention error: {e}")
 
@@ -33,7 +36,7 @@ def send_discord_webhook(title, description, color=0xff0000,
         }]
     }
     try:
-        requests.post(webhook_url, json=data)
+        requests.post(webhook_url, json=data, timeout=5)
     except Exception as e:
         logger.error(f"Discord webhook error: {e}")
 
