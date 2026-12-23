@@ -4,6 +4,7 @@ from django import forms
 from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
+from . import ratelimit
 
 logger = logging.getLogger(__name__)
 
@@ -41,6 +42,11 @@ trol'}))
         if User.objects.filter(email=email).exists():
             raise ValidationError('Пользователь с таким email уже существует.')
 
+        if self.request is not None:
+            limited = ratelimit.hit(self.request, "register")
+            if limited:
+                raise ValidationError(limited)
+
         # Проверка через внешний сервис (упомянут в политике
         # конфиденциальности, раздел 3). Адрес - через params: requests
         # сам экранирует его в ссылке, иначе "&" или "#" в адресе меняли бы
@@ -73,7 +79,8 @@ trol'}))
 
         return email
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, request=None, **kwargs):
+        self.request = request
         super().__init__(*args, **kwargs)
         self.fields['username'].widget.attrs.update(
             {'class': 'form-control', 'maxlength': 15})

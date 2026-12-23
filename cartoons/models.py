@@ -339,6 +339,11 @@ class Favorite(models.Model):
         ordering = ['-created_at']
 
 
+class RateLimitLock(models.Model):
+    """До 256 строк для сериализации запросов без хранения IP."""
+    slot = models.PositiveSmallIntegerField(primary_key=True)
+
+
 class RateLimitEvent(models.Model):
     """Одно совершённое действие для ограничения частоты запросов (см.
     cartoons/ratelimit.py): key - "действие:кто" (аккаунт или IP).

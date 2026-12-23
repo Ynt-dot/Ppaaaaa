@@ -30,8 +30,8 @@ def validate_frames(frames):
     PNG не больше MAX_FRAME_SIZE: иначе в базу попала бы произвольная
     строка (она выводится на страницы мульта и в редактор), а сервер
     разбирал бы любые форматы Pillow и "бомбы" - крошечный файл с
-    огромным заявленным размером. Размер берётся из заголовка PNG, без
-    распаковки картинки."""
+    огромным заявленным размером. Проверяем размер до распаковки,
+    затем читаем пиксели, чтобы обнаружить обрыв данных."""
     if not isinstance(frames, list) or not frames:
         return 'Нет кадров'
     for number, frame in enumerate(frames, start=1):
@@ -41,11 +41,12 @@ def validate_frames(frames):
             raw = base64.b64decode(frame[len(FRAME_PREFIX):], validate=True)
             with Image.open(BytesIO(raw), formats=['PNG']) as img:
                 width, height = img.size
-        except (binascii.Error, ValueError, OSError, UnidentifiedImageError,
+                if width > MAX_FRAME_SIZE[0] or height > MAX_FRAME_SIZE[1]:
+                    return f"Кадр {number}: слишком большой размер"
+                img.load()
+        except (binascii.Error, ValueError, OSError, SyntaxError, UnidentifiedImageError,
                 Image.DecompressionBombError):
             return f'Кадр {number}: повреждённая картинка'
-        if width > MAX_FRAME_SIZE[0] or height > MAX_FRAME_SIZE[1]:
-            return f'Кадр {number}: слишком большой размер'
     return None
 
 

@@ -9,15 +9,20 @@ REMOTE_ADDR). Каждое действие - строка RateLimitEvent; пе�
 
 Отключить целиком - RATE_LIMIT_ENABLED = False в local_settings.py.
 """
+import hashlib
 import math
+import threading
 import random
 from datetime import timedelta
 
 from axes.helpers import get_client_ip_address
 from django.conf import settings
+from django.db import connection, transaction
 from django.utils import timezone
 
-from .models import RateLimitEvent
+from .models import RateLimitEvent, RateLimitLock
+
+_sqlite_lock = threading.Lock()
 
 # действие -> {'user': [...], 'anon': [...]}, где каждый элемент -
 # (окно в секундах, сколько раз за окно). Пустой список - без лимита.
@@ -31,7 +36,6 @@ LIMITS = {
         'anon': [(60, 10), (3600, 120)],
     },
     'register': {
-        'user': [],
         'anon': [(3600, 5)],
     },
     'password_reset': {
@@ -47,8 +51,9 @@ KEEP = timedelta(seconds=max(
 CLEANUP_CHANCE = 0.01
 
 
-def _actor(request):
-    if request.user.is_authenticated:
+def _actor(request, action):
+    # Регистрации с одного IP делят квоту даже после входа.
+    if action != "register" and request.user.is_authenticated:
         return 'user', 'u%d' % request.user.pk
     return 'anon', 'ip%s' % (get_client_ip_address(request) or '?')
 
@@ -66,10 +71,31 @@ def hit(request, action):
     для пользователя (лимит превышен, действие не засчитано)."""
     if not getattr(settings, 'RATE_LIMIT_ENABLED', True):
         return None
-    kind, who = _actor(request)
+    kind, who = _actor(request, action)
     key = ('%s:%s' % (action, who))[:150]
+    rules = LIMITS[action][kind]
+    if connection.vendor == "sqlite":
+        # SQLite не поддерживает SELECT FOR UPDATE. Первая запись
+        # блокирует других писателей до завершения транзакции.
+        # В shared-cache SQLite потоки не ждут друг друга без Lock.
+        with _sqlite_lock, transaction.atomic():
+            RateLimitLock.objects.bulk_create(
+                [RateLimitLock(slot=0)], ignore_conflicts=True)
+            result = _record(key, rules)
+    else:
+        slot = hashlib.sha256(key.encode()).digest()[0]
+        RateLimitLock.objects.get_or_create(slot=slot)
+        with transaction.atomic():
+            RateLimitLock.objects.select_for_update().get(slot=slot)
+            result = _record(key, rules)
+    if result is None and random.random() < CLEANUP_CHANCE:
+        RateLimitEvent.objects.filter(created_at__lt=timezone.now() - KEEP).delete()
+    return result
+
+
+def _record(key, rules):
     now = timezone.now()
-    for window, limit in LIMITS[action][kind]:
+    for window, limit in rules:
         recent = RateLimitEvent.objects.filter(
             key=key, created_at__gte=now - timedelta(seconds=window))
         if recent.count() >= limit:
@@ -79,6 +105,4 @@ def hit(request, action):
             return ('Слишком часто. Попробуйте снова через %s'
                     % _wait_text(wait))
     RateLimitEvent.objects.create(key=key, created_at=now)
-    if random.random() < CLEANUP_CHANCE:
-        RateLimitEvent.objects.filter(created_at__lt=now - KEEP).delete()
     return None

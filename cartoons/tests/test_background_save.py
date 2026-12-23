@@ -1,6 +1,8 @@
 """Фоновое сохранение мульта из редактора (XMLHttpRequest): сервер
 отвечает JSON, чтобы при ошибке нарисованное осталось в редакторе."""
+import base64
 import json
+from tempfile import TemporaryDirectory
 
 from django.contrib.auth.models import User
 from django.test import TestCase
@@ -20,6 +22,27 @@ def form(title='bg', frames=None, **extra):
 
 
 class BackgroundSaveTests(TestCase):
+    def test_truncated_png_preserves_preview(self):
+        prefix, encoded = PNG_FRAME.split(",")
+        broken = prefix + "," + base64.b64encode(
+            base64.b64decode(encoded)[:42]).decode()
+        with TemporaryDirectory() as root, self.settings(MEDIA_ROOT=root):
+            self.client.post(reverse("editor_create"), form(), **XHR)
+            cartoon = Cartoon.objects.get(title="bg")
+            old_name = cartoon.preview.name
+            with cartoon.preview.open() as preview:
+                original = preview.read()
+            response = self.client.post(
+                reverse("editor_edit", args=[cartoon.pk]),
+                form("changed", [broken]), **XHR)
+            self.assertEqual(response.status_code, 400)
+            self.assertIn("Кадр 1", response.json()["error"])
+            cartoon.refresh_from_db()
+            self.assertEqual(cartoon.title, "bg")
+            self.assertEqual(cartoon.preview.name, old_name)
+            with cartoon.preview.open() as preview:
+                self.assertEqual(preview.read(), original)
+
     def setUp(self):
         self.user = User.objects.create_user('artist', password='x')
         self.client.force_login(self.user)

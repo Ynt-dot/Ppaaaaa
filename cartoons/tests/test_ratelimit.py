@@ -1,4 +1,6 @@
 import json
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 from datetime import timedelta
 from unittest.mock import patch
 
@@ -6,7 +8,8 @@ import requests
 
 from django.contrib.auth.models import User
 from django.core import mail
-from django.test import TestCase, override_settings
+from django.db import connections
+from django.test import TestCase, TransactionTestCase, RequestFactory, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -104,6 +107,20 @@ class RateLimitTests(TestCase):
         resp = register(2)
         self.assertContains(resp, 'Слишком часто')
         self.assertFalse(User.objects.filter(username='newbie2').exists())
+        _api.assert_called_once()
+
+    @patch("cartoons.forms.requests.get")
+    def test_login_does_not_reset_registration_limit(self, api):
+        data = {"username": "first", "email": "first@example.com",
+                "password1": "Very-Strong-Pass-123",
+                "password2": "Very-Strong-Pass-123", "agree_to_terms": "on"}
+        url = reverse("register")
+        self.assertEqual(self.client.post(url, data).status_code, 302)
+        self.client.force_login(self.user)
+        data.update(username="second", email="second@example.com")
+        self.assertContains(self.client.post(url, data), "Слишком часто")
+        api.assert_called_once()
+        self.assertFalse(User.objects.filter(username="second").exists())
 
     @override_settings(RATE_LIMIT_ENABLED=False)
     def test_can_be_disabled(self):
@@ -117,3 +134,24 @@ class RateLimitTests(TestCase):
             self.client.force_login(self.user)
             self._save('c1')
         self.assertFalse(RateLimitEvent.objects.filter(key='x').exists())
+
+
+class ConcurrentLimitTests(TransactionTestCase):
+    @patch.object(ratelimit, "LIMITS", SMALL_LIMITS)
+    @patch.object(ratelimit, "CLEANUP_CHANCE", 0)
+    def test_one_slot_for_simultaneous_requests(self):
+        start = Barrier(4, timeout=10)
+
+        def attempt():
+            try:
+                request = RequestFactory().post("/")
+                request.user = User(pk=1)
+                start.wait()
+                return ratelimit.hit(request, "password_reset")
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            results = list(pool.map(lambda _: attempt(), range(4)))
+        self.assertEqual(results.count(None), 1)
+        self.assertEqual(RateLimitEvent.objects.count(), 1)

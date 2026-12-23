@@ -1447,8 +1447,6 @@ def editor(request, pk=None):
             cartoon.description = description
             if raw_backgrounds is None:
                 raw_backgrounds = cartoon.frame_backgrounds
-            if cartoon.preview:
-                cartoon.preview.delete(save=False)
         else:
             # continuation_of проставляется только при первом
             # создании мульта, не при последующем редактировании -
@@ -1482,9 +1480,13 @@ def editor(request, pk=None):
         else:
             gif_content = create_gif_from_frames(
                 frames_data, fps, max_frames=50, backgrounds=backgrounds)
+        old_name = cartoon.preview.name
+        storage = cartoon.preview.storage
         cartoon.preview.save(f'cartoon_{cartoon.pk or "new"}.gif', gif_content,
                              save=False)
         cartoon.save()
+        if old_name and old_name != cartoon.preview.name:
+            transaction.on_commit(lambda: storage.delete(old_name), robust=True)
 
         elapsed = time.monotonic() - save_started
         if elapsed > SLOW_SAVE_SECONDS:
@@ -1545,12 +1547,8 @@ class RateLimitedPasswordResetView(PasswordResetView):
 
 def register(request):
     if request.method == 'POST':
-        form = CustomUserCreationForm(request.POST)
-        limited = (ratelimit.hit(request, 'register')
-                   if form.is_valid() else None)
-        if limited:
-            form.add_error(None, limited)
-        elif form.is_valid():
+        form = CustomUserCreationForm(request.POST, request=request)
+        if form.is_valid():
             try:
                 with transaction.atomic():
                     user = form.save(commit=False)
