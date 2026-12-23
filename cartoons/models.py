@@ -185,6 +185,36 @@ class CommentLike(models.Model):
 class UserPreference(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE,
                                 related_name='preference')
+    scary_theme_allowed = models.BooleanField(default=False)
+    pumpkin_badge_allowed = models.BooleanField(default=False)
+    profile_theme = models.CharField(
+        max_length=10, default='default',
+        choices=[('default', 'По умолчанию'), ('scary', 'Страшная')])
+    profile_badge = models.CharField(
+        max_length=10, default='none',
+        choices=[('none', 'Без значка'), ('pumpkin', 'Тыква')])
+
+    @property
+    def effective_theme(self):
+        return ('scary' if self.scary_theme_allowed
+                and self.profile_theme == 'scary' else 'default')
+
+    @property
+    def has_pumpkin_badge(self):
+        return self.pumpkin_badge_allowed and self.profile_badge == 'pumpkin'
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(profile_theme='default') | models.Q(
+                    profile_theme='scary', scary_theme_allowed=True),
+                name='allowed_profile_theme'),
+            models.CheckConstraint(
+                condition=models.Q(profile_badge='none') | models.Q(
+                    profile_badge='pumpkin', pumpkin_badge_allowed=True),
+                name='allowed_profile_badge'),
+        ]
+
     comment_sort = models.CharField(
         max_length=10,
         default='popular',
@@ -252,6 +282,21 @@ class CartoonView(models.Model):
 
     class Meta:
         unique_together = [('cartoon', 'user')]
+
+
+class ContestAppearance(models.Model):
+    """Тема конкретного конкурса, заданная суперпользователем."""
+    slug = models.SlugField(max_length=255, primary_key=True)
+    theme = models.CharField(
+        max_length=10, default='default',
+        choices=[('default', 'По умолчанию'), ('scary', 'Страшная')])
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(theme__in=['default', 'scary']),
+                name='valid_contest_theme'),
+        ]
 
 
 class SiteSettings(models.Model):

@@ -12,11 +12,11 @@
         <div class="compact-card-title" title="{{ cartoon.title }}">{% if cartoon|is_halloween_event %}<span class="hw-event-mark" title="Ивент #хэллоуин">{% include 'cartoons/_pumpkin_icon.html' %}</span> {% endif %}{{ cartoon.title }}</div>
         {% if show_author %}
         <div class="compact-card-author text-muted">
-            {% if cartoon.author %}{{ cartoon.author|display_name }}{% else %}Аноним{% endif %}
+            {% if cartoon.author %}{% decorated_name cartoon.author %}{% else %}Аноним{% endif %}
         </div>
         {% endif %}
         <div class="compact-card-stats text-muted">
-            <span title="Лайки">{% include 'cartoons/_pumpkin_icon.html' %} {{ cartoon.likes.count }}</span>
+            <span title="Лайки">{% include 'cartoons/_season_like.html' %} {{ cartoon.likes.count }}</span>
             <span class="mx-1">·</span>
             <span title="Уникальных: {{ cartoon.unique_views_count }} / Всего: {{ cartoon.views_count }}"><i class="bi bi-eye-fill"></i> {{ cartoon.unique_views_count }}</span>
             <span class="mx-1">·</span>
@@ -57,7 +57,7 @@
                 {% if show_author %}
                 <p class="card-text small mb-1">
                     {% if cartoon.author %}
-                    <a href="{{ cartoon.author|profile_url }}" class="username-link">{{ cartoon.author|display_name }}</a>
+                    <a href="{{ cartoon.author|profile_url }}" class="username-link">{% decorated_name cartoon.author %}</a>
                     {% else %}
                     Аноним
                     {% endif %}
@@ -65,7 +65,7 @@
                 {% endif %}
                 <div class="card-stats d-flex gap-1 text-muted flex-wrap" style="font-size:0.78rem">
                     <span title="Кадры"><i class="bi bi-film"></i> {{ cartoon.frames_data|length }}</span>
-                    <span title="Лайки">{% include 'cartoons/_pumpkin_icon.html' %} {{ cartoon.likes.count }}</span>
+                    <span title="Лайки">{% include 'cartoons/_season_like.html' %} {{ cartoon.likes.count }}</span>
                     <span title="Комментарии"><i class="bi bi-chat-fill"></i> {{ cartoon.comments.count }}</span>
                     {% if cartoon.new_comments_count %}<span title="Новые комментарии" class="badge-slime"><i class="bi bi-chat-fill"></i> {{ cartoon.new_comments_count }}</span>{% endif %}
                     <span class="views-tooltip" data-tooltip="Уникальных: {{ cartoon.unique_views_count }} / Всего: {{ cartoon.views_count }}"><i class="bi bi-eye-fill"></i> {{ cartoon.unique_views_count }}</span>

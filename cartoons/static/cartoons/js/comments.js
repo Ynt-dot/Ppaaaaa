@@ -9,7 +9,7 @@ window.initComments = function (config) {
     const DEFAULT_AVATAR_URL = config.defaultAvatarUrl;
     const IS_AUTH            = config.isAuth;
     const MY_PROFILE_URL     = config.myProfileUrl || '';
-    const PUMPKIN_ICON       = config.pumpkinIcon;
+    const LIKE_ICON       = config.likeIcon;
     // Текущий аватар пользователя: страница мульта может сменить его на лету
     // ("Установить аватар"), и новые комментарии должны показывать новый.
     const getMyAvatarSrc     = config.getMyAvatarSrc || (() => null);
@@ -109,7 +109,7 @@ window.initComments = function (config) {
         const relLevel       = Math.max(0, c.level - baseLevel);
         const likeColorClass = c.user_liked ? 'text-danger' : 'text-secondary';
         const authorHTML     = c.is_deleted ? '' : (c.author_url
-            ? '<a href="' + escapeHtml(c.author_url) + '" class="username-link">' + escapeHtml(c.author) + '</a>'
+            ? '<a href="' + escapeHtml(c.author_url) + '" class="username-link">' + (c.author_badge ? '<span class="pumpkin-user">' + escapeHtml(c.author) + '</span>' : escapeHtml(c.author)) + '</a>'
             : escapeHtml(c.author));
         const avatarImgHTML  = '<img src="' + escapeHtml(c.avatar_url) + '" class="user-avatar-sm" alt="" data-author-url="' + escapeHtml(c.author_url || '') + '">';
         const avatarLink     = c.avatar_link_url ? '<a href="' + escapeHtml(c.avatar_link_url) + '">' + avatarImgHTML + '</a>' : avatarImgHTML;
@@ -189,7 +189,7 @@ window.initComments = function (config) {
             '<button class="comment-expand-btn btn btn-link btn-sm p-0 d-none" style="font-size:0.72rem;">развернуть</button>' +
             '</div>' + editFormHTML +
             '<div class="d-flex align-items-center gap-2 comment-meta-row">' +
-            '<button class="btn btn-link btn-sm p-0 ' + likeColorClass + ' comment-like-btn" data-comment-id="' + c.id + '" style="font-size:0.72rem;">' + PUMPKIN_ICON + ' <span class="comment-likes-count">' + c.likes_count + '</span></button>' +
+            '<button class="btn btn-link btn-sm p-0 ' + likeColorClass + ' comment-like-btn" data-comment-id="' + c.id + '" style="font-size:0.72rem;">' + LIKE_ICON + ' <span class="comment-likes-count">' + c.likes_count + '</span></button>' +
             replyBtnHTML + '</div>' + replyFormHTML +
             '</div></div></div>' +
             '<div class="replies-container mt-1" data-parent-id="' + c.id + '"></div>' +

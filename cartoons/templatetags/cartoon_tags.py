@@ -8,6 +8,7 @@ from django.templatetags.static import static
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.safestring import mark_safe
+from django.utils.html import format_html
 
 from cartoons.models import Cartoon
 
@@ -91,6 +92,15 @@ def display_name(user):
     if pref and pref.display_name:
         return pref.display_name
     return user.username
+
+
+@register.simple_tag
+def decorated_name(user):
+    name = display_name(user)
+    pref = getattr(user, 'preference', None)
+    if pref and pref.has_pumpkin_badge:
+        return format_html('<span class="pumpkin-user">{}</span>', name)
+    return name
 
 
 @register.filter

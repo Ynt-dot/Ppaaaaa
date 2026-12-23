@@ -59,7 +59,7 @@
                             <img id="author-avatar-img" src="{{ author_avatar_url }}" class="user-avatar-md" alt="{{ cartoon.author|display_name }}">
                         </a>
                         <div>
-                            <a href="{{ author_profile_url }}" class="username-link fs-5 d-block lh-1">{{ cartoon.author|display_name }}</a>
+                            <a href="{{ author_profile_url }}" class="username-link fs-5 d-block lh-1">{% decorated_name cartoon.author %}</a>
                             <small class="text-muted">{{ cartoon.created_at|date:"d.m.Y H:i" }}, {{ cartoon.fps }} FPS</small>
                         </div>
                         {% else %}
@@ -74,7 +74,7 @@
                         <button id="cartoon-like-btn"
                                 class="btn btn-sm {% if user_liked %}btn-danger{% else %}btn-outline-danger{% endif %}"
                                 data-liked="{{ user_liked|yesno:'true,false' }}">
-                            {% include 'cartoons/_pumpkin_icon.html' %} <span id="cartoon-likes-count">{{ likes_count }}</span>
+                            {% include 'cartoons/_season_like.html' %} <span id="cartoon-likes-count">{{ likes_count }}</span>
                         </button>
                         {% if user.is_authenticated %}
                         <button id="cartoon-favorite-btn"
@@ -223,8 +223,8 @@
     const MARK_COMMENTS_SEEN_URL = "{% url 'mark_comments_seen' cartoon.pk %}";
     const IS_OWN_CARTOON  = {% if user == cartoon.author %}true{% else %}false{% endif %};
     const IS_AUTH         = {{ user.is_authenticated|yesno:'true,false' }};
-    // SVG-тыква вместо сердечка лайка (общий шаблон _pumpkin_icon.html)
-    const PUMPKIN_ICON = '{% filter escapejs %}{% include 'cartoons/_pumpkin_icon.html' %}{% endfilter %}';
+    // Сезонный значок лайка (общий шаблон _season_like.html)
+    const LIKE_ICON = '{% filter escapejs %}{% include 'cartoons/_season_like.html' %}{% endfilter %}';
     const MY_PROFILE_URL  = "{{ my_profile_url|default:'' }}";
     const CAN_MODERATE_COMMENTS = {{ can_moderate_comments|yesno:'true,false' }};
     let myCurrentAvatarSrc = null;
@@ -432,7 +432,7 @@
         defaultAvatarUrl: DEFAULT_AVATAR_URL,
         isAuth: IS_AUTH,
         myProfileUrl: MY_PROFILE_URL,
-        pumpkinIcon: PUMPKIN_ICON,
+        likeIcon: LIKE_ICON,
         initialSort: '{{ comment_sort }}',
         getMyAvatarSrc: () => myCurrentAvatarSrc,
     });

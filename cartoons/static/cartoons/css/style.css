@@ -9,6 +9,8 @@ h1, h2, h3, h4, .btn {
 /* === Colour tokens === */
 :root {
     /* Хэллоуинская палитра */
+    --accent-rgb: 255, 117, 24;
+    --like-rgb: 127, 255, 0;
     --hw-pumpkin: #FF7518;        /* кнопки, ссылки */
     --hw-pumpkin-hover: #E0600A;
     --hw-pumpkin-active: #C25208;
@@ -115,7 +117,7 @@ body::after {
    на сплошном слайме не было бы видно, как загорается тыква. */
 #cartoon-like-btn.btn-danger,
 .comment-like-btn.btn-danger {
-    background-color: rgba(127, 255, 0, 0.12) !important;
+    background-color: rgba(var(--like-rgb), 0.12) !important;
     border-color: var(--hw-slime) !important;
     color: var(--hw-slime) !important;
 }
@@ -127,7 +129,7 @@ body::after {
 }
 #cartoon-like-btn.btn-outline-danger:hover,
 .comment-like-btn.btn-outline-danger:hover {
-    background-color: rgba(127, 255, 0, 0.06) !important;
+    background-color: rgba(var(--like-rgb), 0.06) !important;
     border-color: var(--hw-slime) !important;
     color: var(--hw-slime) !important;
 }
@@ -341,7 +343,7 @@ nav.navbar::after {
     z-index: 1;
     pointer-events: none;
     background: repeat-x top left / 160px 28px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 28'%3E%3Cpath fill='%237FFF00' d='M0 0H160V7C150 7 148 9 147 14C146 20 140 20 139 14C138 9 134 7 128 7H102C97 7 95 10 95 17C95 26 86 26 86 17C86 10 83 7 78 7H52C48 7 47 9 46 11C45 14 41 14 40 11C39 9 37 7 33 7H16C12 7 11 9 11 12C11 22 4 22 4 12C4 9 3 7 0 7Z'/%3E%3Ccircle fill='%237FFF00' cx='143' cy='24' r='2.5'/%3E%3Cpath fill='%23fff' fill-opacity='.35' d='M90 12C90 9 91 8 92 8V16C91 16 90 15 90 12Z'/%3E%3C/svg%3E");
-    filter: drop-shadow(0 0 6px rgba(127, 255, 0, 0.35));
+    filter: drop-shadow(0 0 6px rgba(var(--like-rgb), 0.35));
 }
 @media (max-width: 768px) {
     .navbar-brand img {
@@ -378,7 +380,7 @@ nav.navbar::after {
 .hw-spider-body {
     display: block;
     margin-top: -3px;
-    filter: drop-shadow(0 0 3px rgba(255, 117, 24, 0.35));
+    filter: drop-shadow(0 0 3px rgba(var(--accent-rgb), 0.35));
 }
 .hw-spider-torso {
     fill: #0b0610;
@@ -959,7 +961,7 @@ a.tag-pill-x:hover {
     outline: 2px solid var(--hw-poison);
 }
 
-/* === Карточка мульта-надгробие ===
+/* === Постоянная форма карточки мульта-надгробия для всех тем ===
    Верх - эллиптическая арка высотой 60px, низ - обычные скругления.
    overflow: hidden обрезает превью по арке; box-shadow и outline
    (закреп) повторяют форму. */
@@ -974,8 +976,8 @@ a.tag-pill-x:hover {
 .cartoon-card:hover,
 .cartoon-card:focus-within {
     box-shadow: 0 0 0 1px var(--hw-pumpkin),
-                0 0 18px rgba(255, 117, 24, 0.55),
-                0 0 42px rgba(255, 117, 24, 0.25) !important;
+                0 0 18px rgba(var(--accent-rgb), 0.55),
+                0 0 42px rgba(var(--accent-rgb), 0.25) !important;
     transform: translateY(-3px);
 }
 @media (prefers-reduced-motion: reduce) {
@@ -990,10 +992,19 @@ a.tag-pill-x:hover {
 /* === Ивент #хэллоуин (фильтр is_halloween_event) ===
    Оранжевая рамка по форме надгробия, постоянное мягкое свечение и
    значок-тыква с горящим лицом на стыке превью и подписи. */
-.hw-event-card {
-    --bs-card-border-color: var(--hw-pumpkin);
+/* Ивент остаётся хэллоуинским при любой теме страницы. */
+.cartoon-card.hw-event-card {
+    --bs-card-border-color: #ff7518;
     --bs-card-border-width: 2px;
+    border: 2px solid #ff7518;
+    border-radius: 50% 50% 10px 10px / 60px 60px 10px 10px;
     box-shadow: 0 0 14px rgba(255, 117, 24, 0.3) !important;
+}
+.cartoon-card.hw-event-card:hover,
+.cartoon-card.hw-event-card:focus-within {
+    box-shadow: 0 0 0 1px #ff7518,
+                0 0 18px rgba(255, 117, 24, 0.55),
+                0 0 42px rgba(255, 117, 24, 0.25) !important;
 }
 .cartoon-card .card-body {
     position: relative;
@@ -1010,8 +1021,8 @@ a.tag-pill-x:hover {
     width: 40px;
     height: 40px;
     border-radius: 50%;
-    background: var(--hw-night);
-    border: 2px solid var(--hw-pumpkin);
+    background: #1a1024;
+    border: 2px solid #ff7518;
     box-shadow: 0 0 10px rgba(255, 117, 24, 0.5);
     display: flex;
     align-items: center;
@@ -1024,6 +1035,10 @@ a.tag-pill-x:hover {
 }
 .hw-event-badge .hw-pumpkin {
     vertical-align: 0;
+}
+.hw-event-badge .hw-pumpkin-body,
+.hw-event-mark .hw-pumpkin-body {
+    fill: #ff7518;
 }
 /* лицо тыквы горит и мерцает, как у лайкнутой */
 .hw-event-badge .hw-pumpkin-face,
@@ -1064,7 +1079,7 @@ a.tag-pill-x:hover {
 
 /* === Объявление наверху заглавной (data/announcement.html) === */
 .announcement-banner {
-    background: rgba(255, 117, 24, 0.1);
+    background: rgba(var(--accent-rgb), 0.1);
     border: 1px solid var(--hw-pumpkin);
     color: #ffd8bb;
     border-radius: 6px;
@@ -1125,7 +1140,7 @@ a.tag-pill-x:hover {
 .form-control:focus,
 .form-select:focus {
     border-color: var(--hw-pumpkin);
-    box-shadow: 0 0 0 0.25rem rgba(255, 117, 24, 0.25);
+    box-shadow: 0 0 0 0.25rem rgba(var(--accent-rgb), 0.25);
 }
 
 /* === Detail / Player === */
@@ -1148,10 +1163,10 @@ a.tag-pill-x:hover {
     background-color: var(--hw-pumpkin-active);
 }
 .form-range:focus::-webkit-slider-thumb {
-    box-shadow: 0 0 0 1px var(--hw-night), 0 0 0 0.25rem rgba(255, 117, 24, 0.25);
+    box-shadow: 0 0 0 1px var(--hw-night), 0 0 0 0.25rem rgba(var(--accent-rgb), 0.25);
 }
 .form-range:focus::-moz-range-thumb {
-    box-shadow: 0 0 0 1px var(--hw-night), 0 0 0 0.25rem rgba(255, 117, 24, 0.25);
+    box-shadow: 0 0 0 1px var(--hw-night), 0 0 0 0.25rem rgba(var(--accent-rgb), 0.25);
 }
 
 /* === Avatars === */
@@ -1304,4 +1319,22 @@ a.btn-outline-dark:focus {
     background-color: var(--bs-secondary-bg) !important;
     color: var(--bs-body-color) !important;
     border-color: #5a4470 !important;
+}
+
+/* User decoration is independent of the current page theme. */
+.pumpkin-user {
+    color: #ff922b !important;
+    font-weight: bold;
+}
+.pumpkin-user::before {
+    content: '';
+    display: inline-block;
+    width: 1.35em;
+    height: 1.35em;
+    vertical-align: -0.3em;
+    margin-right: 0.18em;
+    background: url('../images/pumpkin.png') center / contain no-repeat;
+}
+.winter-like {
+    display: none;
 }

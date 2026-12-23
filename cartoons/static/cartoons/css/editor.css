@@ -84,6 +84,9 @@ canvas {
     border: 2px solid #6c5a80;
     padding: 0;
 }
+[data-site-theme=default] .color-btn:not(.active) {
+    border-color: #53738b;
+}
 /* "Чернила" (белый на чёрном фоне, чёрный на белом): цвет образца
    ставят шаблон и editor.js inline-стилем */
 .color-btn.red {
@@ -104,7 +107,7 @@ canvas {
 }
 .color-btn.active {
     border-color: var(--hw-pumpkin);
-    box-shadow: 0 0 0 2px rgba(255,117,24,0.5);
+    box-shadow: 0 0 0 2px rgba(var(--accent-rgb),0.5);
 }
 .frames-strip {
     display: flex;
@@ -134,7 +137,7 @@ canvas {
 }
 .frame-thumb.current {
     border-color: var(--hw-pumpkin);
-    box-shadow: 0 0 0 2px rgba(255,117,24,0.5);
+    box-shadow: 0 0 0 2px rgba(var(--accent-rgb),0.5);
 }
 .frame-slider-container {
     flex: 1;

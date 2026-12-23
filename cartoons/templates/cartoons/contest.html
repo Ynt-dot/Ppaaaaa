@@ -4,6 +4,22 @@
 {% block title %}{{ contest_title }}{% endblock %}
 
 {% block content %}
+{% if user.is_superuser %}
+<details class="card mb-3">
+    <summary class="card-header">Оформление конкурса</summary>
+    <form method="post" action="{% url 'update_contest_theme' contest_slug %}" class="card-body d-flex gap-2 flex-wrap align-items-end">
+        {% csrf_token %}
+        <div>
+            <label class="form-label" for="contest-theme">Тема страницы</label>
+            <select class="form-select" id="contest-theme" name="theme">
+                <option value="default" {% if page_theme == 'default' %}selected{% endif %}>По умолчанию</option>
+                <option value="scary" {% if page_theme == 'scary' %}selected{% endif %}>Страшная</option>
+            </select>
+        </div>
+        <button type="submit" class="btn btn-success">Сохранить</button>
+    </form>
+</details>
+{% endif %}
 {# Текст конкурса - data/contests/<имя>.html (см. views.contest) #}
 <div class="contest-content mb-4">
     {{ contest_content }}
@@ -22,7 +38,7 @@
         defaultAvatarUrl: "{% static 'cartoons/images/default_avatar.png' %}",
         isAuth: {{ user.is_authenticated|yesno:'true,false' }},
         myProfileUrl: "{{ my_profile_url|default:'' }}",
-        pumpkinIcon: '{% filter escapejs %}{% include 'cartoons/_pumpkin_icon.html' %}{% endfilter %}',
+        likeIcon: '{% filter escapejs %}{% include 'cartoons/_season_like.html' %}{% endfilter %}',
         initialSort: '{{ comment_sort }}',
     });
 </script>

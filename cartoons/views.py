@@ -1,7 +1,7 @@
 from django.shortcuts import render, get_object_or_404, redirect
 from .models import (
     Cartoon, CartoonLike, Comment, CommentLike, UserPreference, UserNote,
-    Favorite, CartoonView, UserBlock, SiteSettings,
+    Favorite, CartoonView, UserBlock, SiteSettings, ContestAppearance,
     BACKGROUND_BLACK, BACKGROUND_WHITE, normalize_frame_backgrounds,
 )
 import json
@@ -94,6 +94,16 @@ def _get_user_avatar_url(user):
 
 def _profile_url(user):
     return reverse('user_profile', args=[user.username])
+
+
+def _user_theme(user):
+    pref = getattr(user, 'preference', None)
+    return pref.effective_theme if pref else 'default'
+
+
+def _has_pumpkin_badge(user):
+    pref = getattr(user, 'preference', None)
+    return bool(pref and pref.has_pumpkin_badge)
 
 
 def _display_name(user):
@@ -245,6 +255,7 @@ def index(request):
             unique_views_count=unique_views_annotation,
         ).order_by('-created_at')
 
+    cartoon_list = cartoon_list.select_related('author', 'author__preference')
     paginator = Paginator(cartoon_list, 12)
     page_number = request.GET.get('page')
     cartoons = paginator.get_page(page_number)
@@ -441,6 +452,7 @@ def _get_comment_sort(request):
 def detail(request, pk):
     cartoon = get_object_or_404(
         Cartoon.objects.select_related(
+            'author', 'author__preference',
             'continuation_of', 'continuation_of__author',
             'continuation_of__author__preference'),
         pk=pk)
@@ -506,6 +518,7 @@ def detail(request, pk):
 
     context = {
         'cartoon': cartoon,
+        'page_theme': _user_theme(cartoon.author),
         'likes_count': likes_count,
         'total_views': cartoon.views_count,
         'unique_views': unique_views,
@@ -858,6 +871,8 @@ def _serialize_comment(comment, request, current_level=0,
     return {
         'id': comment.id,
         'author': '' if comment.is_deleted else comment.display_author(),
+        'author_badge': (not comment.is_deleted
+                         and _has_pumpkin_badge(comment.author)),
         'author_url': display_author_url,
         'avatar_url': display_avatar_url,
         'avatar_link_url': display_avatar_link_url,
@@ -1160,13 +1175,17 @@ def _contest_file_or_404(slug):
 def contest(request, slug):
     with open(_contest_file_or_404(slug), 'r', encoding='utf-8') as f:
         source = f.read()
+    theme = (ContestAppearance.objects.filter(slug=slug)
+             .values_list('theme', flat=True).first() or 'default')
     content = engines['django'].from_string(
-        '{% load cartoon_tags %}' + source).render({}, request)
+        '{% load cartoon_tags %}' + source).render(
+            {'page_theme': theme}, request)
     # Заголовок вкладки - первый <h1> файла
     h1 = re.search(r'<h1[^>]*>(.*?)</h1>', source, re.S | re.I)
     title = strip_tags(h1.group(1)).strip() if h1 else ''
     return render(request, 'cartoons/contest.html', {
         'contest_slug': slug,
+        'page_theme': theme,
         'contest_title': title or 'Конкурс',
         'contest_content': content,
         'comment_sort': _get_comment_sort(request),
@@ -1174,6 +1193,22 @@ def contest(request, slug):
             _profile_url(request.user)
             if request.user.is_authenticated else None),
     })
+
+
+@require_POST
+def update_contest_theme(request, slug):
+    if not (request.user.is_authenticated and request.user.is_active
+            and request.user.is_superuser):
+        return HttpResponseForbidden()
+    _contest_file_or_404(slug)
+    theme = request.POST.get('theme')
+    if theme not in ('default', 'scary'):
+        return HttpResponseForbidden('Недопустимая тема конкурса')
+    ContestAppearance.objects.update_or_create(
+        slug=slug, defaults={'theme': theme})
+    logger.info('Contest theme updated by user %s: %s = %s',
+                request.user.pk, slug, theme)
+    return redirect('contest', slug=slug)
 
 
 @require_GET
@@ -1330,7 +1365,7 @@ def set_comment_sort(request):
     if request.user.is_authenticated:
         pref, _ = UserPreference.objects.get_or_create(user=request.user)
         pref.comment_sort = sort
-        pref.save()
+        pref.save(update_fields=['comment_sort'])
     else:
         request.session['comment_sort'] = sort
 
@@ -1351,6 +1386,7 @@ def _editor_error(request, cartoon, message, status=400):
         return JsonResponse({'error': message}, status=status)
     return render(request, 'cartoons/editor.html', {
         'cartoon': cartoon,
+        'page_theme': _user_theme(request.user),
         'error': message,
     }, status=429 if status == 429 else 200)
 
@@ -1516,6 +1552,7 @@ def editor(request, pk=None):
 
     context = {
         'cartoon': cartoon,
+        'page_theme': _user_theme(request.user),
         'frame_backgrounds': frame_backgrounds,
         'initial_ink': initial_ink,
     }
@@ -1599,6 +1636,8 @@ def user_profile(request, username):
 
     context = {
         'profile_user': profile_user,
+        'page_theme': pref.effective_theme,
+        'profile_preference': pref,
         'profile_display_name': _display_name(profile_user),
         'profile_description': pref.description,
         'active_tab': tab,
@@ -1772,7 +1811,7 @@ def get_user_profile_comments(request, username):
     else:
         base_filter = Comment.objects.filter(
             author=profile_user, is_deleted=False)
-        related = ('cartoon',)
+        related = ('author', 'author__preference', 'cartoon')
 
     total = base_filter.count()
     start = (page - 1) * per_page
@@ -1819,6 +1858,7 @@ def get_user_profile_comments(request, username):
         data.append({
             'id': c.id,
             'author': c.display_author(),
+            'author_badge': _has_pumpkin_badge(c.author),
             'author_url': author_url,
             'avatar_url': avatar_url,
             'avatar_link_url': avatar_link_url,
@@ -1871,7 +1911,7 @@ def set_as_avatar(request, pk):
         f'avatar_{request.user.id}.gif',
         avatar_content,
         save=False)
-    pref.save()
+    pref.save(update_fields=['avatar', 'avatar_gif'])
 
     return JsonResponse({
         'ok': True,
@@ -1888,7 +1928,7 @@ def delete_avatar(request):
     if pref.avatar_gif:
         pref.avatar_gif.delete(save=False)
     pref.avatar = None
-    pref.save()
+    pref.save(update_fields=['avatar', 'avatar_gif'])
 
     return JsonResponse(
         {'ok': True, 'avatar_url': _get_user_avatar_url(request.user)})
@@ -2128,6 +2168,7 @@ def blocklist_add(request):
         'ok': True,
         'username': target.username,
         'display_name': _display_name(target),
+        'author_badge': _has_pumpkin_badge(target),
         'profile_url': _profile_url(target),
         'block_url': reverse(
             'toggle_block_user', args=[target.username]),
@@ -2157,9 +2198,57 @@ def account_settings(request):
         'current_username': request.user.username,
         'current_display_name': pref.display_name,
         'current_description': pref.description,
+        'appearance': pref,
         'blocklist': blocklist,
     }
     return render(request, 'cartoons/account_settings.html', context)
+
+
+@require_POST
+@login_required
+def update_appearance(request):
+    theme = request.POST.get('theme')
+    badge = request.POST.get('badge')
+    if theme not in ('default', 'scary') or badge not in ('none', 'pumpkin'):
+        return HttpResponseForbidden('Недопустимый вариант оформления')
+
+    UserPreference.objects.get_or_create(user=request.user)
+    allowed = UserPreference.objects.filter(user=request.user)
+    if theme == 'scary':
+        allowed = allowed.filter(scary_theme_allowed=True)
+    if badge == 'pumpkin':
+        allowed = allowed.filter(pumpkin_badge_allowed=True)
+    # Проверка разрешений и запись - один UPDATE, без гонки с отзывом.
+    if not allowed.update(profile_theme=theme, profile_badge=badge):
+        return HttpResponseForbidden('Это оформление вам недоступно')
+    messages.success(request, 'Оформление сохранено.')
+    return redirect(reverse('account_settings') + '?tab=appearance')
+
+
+@require_POST
+def manage_appearance(request, username):
+    if not (request.user.is_authenticated and request.user.is_active
+            and request.user.is_superuser):
+        return HttpResponseForbidden()
+    theme = request.POST.get('scary_theme_allowed')
+    badge = request.POST.get('pumpkin_badge_allowed')
+    if theme not in ('0', '1') or badge not in ('0', '1'):
+        return HttpResponseForbidden('Недопустимые параметры доступа')
+    target = get_object_or_404(User, username=username)
+    UserPreference.objects.get_or_create(user=target)
+    # Отзыв доступа сразу отключает выбранное оформление.
+    changes = {
+        'scary_theme_allowed': theme == '1',
+        'pumpkin_badge_allowed': badge == '1',
+    }
+    if theme == '0':
+        changes['profile_theme'] = 'default'
+    if badge == '0':
+        changes['profile_badge'] = 'none'
+    UserPreference.objects.filter(user=target).update(**changes)
+    logger.info('Appearance access updated by user %s for user %s: %s',
+                request.user.pk, target.pk, changes)
+    return redirect('user_profile', username=target.username)
 
 
 @require_POST

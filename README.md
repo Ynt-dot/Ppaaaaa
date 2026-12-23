@@ -131,7 +131,7 @@
 8. `python manage.py collectstatic --noinput`
 9. `python manage.py createsuperuser` (Создание админки)
 10. создайте `Ppaaaaa\local_settings.py` на основе `Ppaaaaa\local_settings.py.example`!
-11. `python manage.py runserver` (Запуск сервера)  
+11. `м` (Запуск сервера)  
     Сервер поднимется на локальном IP.
     1. Для остановки нажмите **Ctrl+C**!
 

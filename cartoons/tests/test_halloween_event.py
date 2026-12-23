@@ -40,3 +40,12 @@ class HalloweenEventCardTests(TestCase):
     def test_compact_card_gets_mark(self):
         html = self._render(['хэллоуин'], compact=True)
         self.assertIn('hw-event-mark', html)
+
+    def test_new_year_tags_do_not_have_special_styling(self):
+        for tag in ('новыйгод', 'новый год', 'newyear'):
+            for compact in (True, False):
+                with self.subTest(tag=tag, compact=compact):
+                    html = self._render([tag], compact=compact)
+                    self.assertNotIn('event-card', html)
+                    self.assertNotIn('event-mark', html)
+                    self.assertNotIn('event-badge', html)
