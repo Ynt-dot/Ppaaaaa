@@ -58,6 +58,11 @@
                     </div>
                 </form>
                 <ul class="navbar-nav ms-auto">
+                    {% if user.is_authenticated %}
+                    <li class="nav-item">
+                        <a class="nav-link" href="{% url 'panetix' %}">Panetix</a>
+                    </li>
+                    {% endif %}
                     <!-- Кнопка создания мульта для всех -->
                     <li class="nav-item">
                         <a class="btn btn-lg btn-red me-2" href="{% url 'editor_create' %}">

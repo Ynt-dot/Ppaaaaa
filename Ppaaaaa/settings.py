@@ -135,6 +135,22 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 
+# Components are pinned in components/ after submodule setup. During the
+# initial local split, the sibling working copies can be used instead.
+STATICFILES_DIRS = []
+STATICFILES_FINDERS = [
+    'cartoons.staticfiles.PortableFileSystemFinder',
+    'django.contrib.staticfiles.finders.AppDirectoriesFinder',
+]
+for prefix, repo in (('animatefx', 'AnimateFX'), ('panetix', 'Panetix')):
+    pinned = BASE_DIR / 'components' / repo / 'web'
+    local = BASE_DIR.parent / repo / 'web'
+    if pinned.is_dir():
+        STATICFILES_DIRS.append((prefix, pinned))
+    elif local.is_dir():
+        STATICFILES_DIRS.append((prefix, local))
+
+
 # Тип поля первичного ключа по умолчанию
 # https://docs.djangoproject.com/en/4.2/ref/settings/#default-auto-field
 

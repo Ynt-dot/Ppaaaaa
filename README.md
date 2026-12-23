@@ -12,6 +12,7 @@
 ## Документация
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) - как устроен код: модели, ключевые сценарии, известные архитектурные решения.
+- [docs/COMPONENTS.md](docs/COMPONENTS.md) - Animate FX, Panetix, локальные файлы и подмодули (delta 1).
 - [docs/OPERATIONS.md](docs/OPERATIONS.md) - эксплуатация уже работающего сервера: cron, сброс пароля, логи, инциденты.
 
 ## Инструкции
@@ -131,7 +132,7 @@
 8. `python manage.py collectstatic --noinput`
 9. `python manage.py createsuperuser` (Создание админки)
 10. создайте `Ppaaaaa\local_settings.py` на основе `Ppaaaaa\local_settings.py.example`!
-11. `м` (Запуск сервера)  
+11. `python manage.py runserver` (Запуск сервера)  
     Сервер поднимется на локальном IP.
     1. Для остановки нажмите **Ctrl+C**!
 

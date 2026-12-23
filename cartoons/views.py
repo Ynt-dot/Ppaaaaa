@@ -24,7 +24,7 @@ from django.utils import timezone
 from django.core.paginator import Paginator
 import os
 from django.conf import settings
-from django.http import JsonResponse, HttpResponseForbidden, QueryDict, Http404
+from django.http import JsonResponse, HttpResponseForbidden, QueryDict, Http404, FileResponse, HttpResponse
 from django.template import engines
 from django.utils.html import strip_tags
 
@@ -60,6 +60,9 @@ def _str_field(body, name):
     value = body.get(name, '')
     return value.strip() if isinstance(value, str) else ''
 from django.views.decorators.http import require_POST, require_GET
+from django.views.decorators.csrf import csrf_protect
+from django.views.decorators.cache import never_cache
+from .ppaaaaa_export import ExportError, download_filename, write_cartoon_archive
 from django.db.models import (
     Count, Q, F, Case, When, Value, IntegerField, OuterRef, Subquery,
 )
@@ -556,10 +559,44 @@ def detail(request, pk):
         # в шаблоне - через json_script: он экранирует </script> в данных
         context['frames'] = cartoon.frames_data
         context['frame_backgrounds'] = cartoon.frame_backgrounds_full()
+        context['can_download_cartoon'] = (
+            request.user.is_authenticated and
+            (request.user.is_superuser or cartoon.author_id == request.user.pk)
+        )
     if isinstance(cartoon.tags, list) and cartoon.tags:
         context['sorted_tags'] = sorted(
             t for t in cartoon.tags if isinstance(t, str))
     return render(request, 'cartoons/detail.html', context)
+
+
+@never_cache
+@require_POST
+@csrf_protect
+def download_cartoon(request, pk):
+    """Only the author or an authenticated superuser may download an archive."""
+    user = request.user
+    if not user.is_authenticated:
+        return HttpResponseForbidden('Требуется вход в аккаунт.')
+    # Never trust a role/author passed by the client, nor the visible button.
+    # Filter before loading a potentially large JSON frame field.
+    allowed = Cartoon.objects.all()
+    if not user.is_superuser:
+        allowed = allowed.filter(author_id=user.pk)
+    get_object_or_404(allowed.only('pk'), pk=pk)
+    extension = request.POST.get('extension', '.ppaaaaa')
+    if extension not in ('.ppaaaaa', '.2p5a'):
+        return HttpResponse('Недопустимое расширение.', status=400)
+    limited = ratelimit.hit(request, 'cartoon_download')
+    if limited:
+        return HttpResponse(limited, status=429)
+    cartoon = get_object_or_404(allowed, pk=pk)
+    try:
+        archive = write_cartoon_archive(cartoon)
+    except ExportError as exc:
+        return HttpResponse(str(exc), status=422)
+    return FileResponse(archive, as_attachment=True,
+                        filename=download_filename(cartoon, extension),
+                        content_type='application/zip')
 
 
 @require_POST
@@ -2332,3 +2369,11 @@ def update_description(request):
     pref.save(update_fields=['description'])
     messages.success(request, 'Описание сохранено.')
     return redirect(reverse('account_settings') + '?tab=description')
+
+
+@login_required
+@require_GET
+def panetix(request):
+    return render(request, 'cartoons/panetix.html', {
+        'page_theme': _user_theme(request.user),
+    })

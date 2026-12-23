@@ -36,6 +36,12 @@
                 </div>
                 <div class="d-flex align-items-center gap-2">
                     <button id="play-pause-btn" class="btn btn-github">▶️ Воспроизвести</button>
+                    {% if can_download_cartoon %}
+                    <form method="post" action="{% url 'download_cartoon' cartoon.pk %}" class="d-inline">
+                        {% csrf_token %}
+                        <button id="download-cartoon" class="btn btn-outline-secondary" type="submit">Скачать .ppaaaaa</button>
+                    </form>
+                    {% endif %}
                     <span class="views-tooltip ms-auto text-muted"
                           data-tooltip="Уникальных: {{ unique_views }} / Всего: {{ total_views }}">
                         <i class="bi bi-eye-fill"></i> {{ unique_views }}
@@ -208,7 +214,7 @@
         document.getElementById('frame-backgrounds-data').textContent);
     window.fps = {{ cartoon.fps }};
 </script>
-<script src="{% static_v 'cartoons/js/player.js' %}"></script>
+<script src="{% static_v 'panetix/player.js' %}"></script>
 {% endif %}
 <script src="{% static_v 'cartoons/js/comments.js' %}"></script>
 

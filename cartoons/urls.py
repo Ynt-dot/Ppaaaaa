@@ -15,9 +15,11 @@ urlpatterns = [
          name='add_page_comment'),
     path('search/set-tag-mode/', views.set_search_tag_mode,
          name='set_search_tag_mode'),
+    path('panetix/', views.panetix, name='panetix'),
     path('new/', views.editor, name='editor_create'),
     path('edit/<int:pk>/', views.editor, name='editor_edit'),
     path('cartoon/<int:pk>/', views.detail, name='detail'),
+    path('cartoon/<int:pk>/download/', views.download_cartoon, name='download_cartoon'),
     path(
         'cartoon/<int:pk>/delete/',
         views.delete_cartoon,

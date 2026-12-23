@@ -4,7 +4,7 @@
 {% block title %}{% if cartoon %}Редактировать "{{ cartoon.title }}"{% else %}Создать новый мульт{% endif %}{% endblock %}
 
 {% block extra_head %}
-<link href="{% static_v 'cartoons/css/editor.css' %}" rel="stylesheet">
+<link href="{% static_v 'animatefx/editor.css' %}" rel="stylesheet">
 {% endblock %}
 
 {% block hw_bats %}{% endblock %}
@@ -61,6 +61,12 @@
                         </button>
                     </div>
 
+                    {% if user.is_authenticated %}
+                    <div class="tool-group">
+                        <button type="button" class="tool-btn" id="import-file" title="Открыть файл .ppaaaaa или .2p5a" aria-label="Открыть файл .ppaaaaa или .2p5a"><i class="bi bi-folder2-open"></i></button>
+                        <input type="file" id="cartoon-file" accept=".ppaaaaa,.2p5a" hidden>
+                    </div>
+                    {% endif %}
                     <!-- Инструменты рисования -->
                     <div class="tool-group">
                         <button type="button" class="tool-btn" id="pencil-tool" title="Карандаш">
@@ -119,6 +125,7 @@
 
                 <!-- Полоса кадров (миниатюры) -->
                 <div class="frames-strip" id="frames-strip"></div>
+                <p id="file-status" role="status" class="small"></p>
             </div>
         </div>
 
@@ -130,7 +137,7 @@
                     <hr>
                 {% endif %}
                 {% if not user.is_authenticated %}
-                    <p>Рекомендуем <a href="{% url 'register' %}">зарегистрироваться</a>. Мульты незарегистрированных пользователей сохраняются как анонимные. Помимо этого зарегестрированные пользователи могут редактировать свои мульты.
+                    <p>Рекомендуем <a href="{% url 'register' %}">зарегистрироваться</a>. Мульты незарегистрированных пользователей сохраняются как анонимные. Помимо этого зарегистрированные пользователи могут редактировать свои мульты, сохранять их в файлы .ppaaaaa или .2p5a и открывать локальные файлы.
                     </p>
                     <hr>
                 {% endif %}
@@ -170,12 +177,26 @@
                 <label for="modal-description" class="form-label text-white-50 mt-2">Описание</label>
                 <textarea class="form-control bg-dark text-white border-secondary" id="modal-description" rows="3" maxlength="1000" placeholder="Краткое описание мульта"></textarea>
 
+                {% if user.is_authenticated and not continuation_of %}
+                <label for="file-extension" class="form-label text-white-50 mt-2">Расширение файла</label>
+                <select id="file-extension" class="form-select bg-dark text-white border-secondary">
+                    <option value=".ppaaaaa" selected>.ppaaaaa</option>
+                    <option value=".2p5a">.2p5a</option>
+                </select>
+
+                {% endif %}
                 <!-- Фоновое сохранение (editor.js, sendCartoon): ход загрузки и ошибки -->
                 <div id="save-progress" class="text-white-50 small mt-3 d-none" role="status"></div>
                 <div id="save-error" class="alert alert-danger mt-3 mb-0 d-none" role="alert"></div>
             </div>
             <div class="modal-footer border-secondary">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+                {% if user.is_authenticated and not continuation_of %}
+                <button type="button" class="btn btn-outline-light" id="export-file">Скачать файл</button>
+                {% endif %}
+                {% if continuation_of and user.is_authenticated %}
+                <small class="text-white-50">Скачать продолжение можно после публикации.</small>
+                {% endif %}
                 <button type="button" class="btn btn-primary" id="confirm-save">{% if page_theme == 'scary' %}Выпустить в ночь{% else %}Подарить миру{% endif %}</button>
             </div>
         </div>
@@ -207,5 +228,6 @@
 {% if error %}
 <div class="alert alert-danger">{{ error }}</div>
 {% endif %}
-<script src="{% static_v 'cartoons/js/editor.js' %}"></script>
+{% if user.is_authenticated %}<script src="{% static_v 'animatefx/ppaaaaa.js' %}"></script>{% endif %}
+<script src="{% static_v 'animatefx/editor.js' %}"></script>
 {% endblock %}
