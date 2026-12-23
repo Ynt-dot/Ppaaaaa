@@ -278,7 +278,7 @@ function adjustHistoryAfterDelete(deleteIdx) {
 // ONION_TINT (ONION_TINT_STRENGTH - доля зелёного). Так шелуху легко
 // отличить от текущего кадра, и она видна даже там, где чернила совпадают
 // с фоном кадра (чёрное на чёрном, белое на белом).
-const ONION_TINT = '#7fff00';
+const ONION_TINT = document.documentElement.dataset.siteTheme === 'scary' ? '#7fff00' : '#81d9ff';
 const ONION_TINT_STRENGTH = 0.6;
 let onionCanvas = null;
 

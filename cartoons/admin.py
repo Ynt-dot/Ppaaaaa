@@ -70,6 +70,33 @@ class CustomUserAdmin(UserAdmin):
     is_troll_flag.short_description = 'Тролль'
     is_troll_flag.boolean = True
 
+    def get_readonly_fields(self, request, obj=None):
+        fields = super().get_readonly_fields(request, obj)
+        if not request.user.is_superuser:
+            # change_user must not allow a staff member to promote themselves.
+            return (*fields, 'is_staff', 'is_superuser', 'groups',
+                    'user_permissions')
+        return fields
+
+    def has_change_permission(self, request, obj=None):
+        if (not request.user.is_superuser and obj is not None
+                and (obj.is_superuser or obj.is_staff and obj != request.user)):
+            return False
+        return super().has_change_permission(request, obj)
+
+    def save_formset(self, request, form, formset, change):
+        if formset.model is not UserPreference:
+            return super().save_formset(request, form, formset, change)
+        # An admin editing ordinary profile fields must never overwrite
+        # appearance access or selection changed by a concurrent request.
+        for instance in formset.save(commit=False):
+            if instance.pk:
+                instance.save(update_fields=['display_name', 'description',
+                                             'is_troll'])
+            else:
+                instance.save()
+        formset.save_m2m()
+
     def get_inline_instances(self, request, obj=None):
         instances = super().get_inline_instances(request, obj)
         if request.user.is_superuser:

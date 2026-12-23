@@ -1,6 +1,6 @@
 {% load static cartoon_tags %}
 <!DOCTYPE html>
-<html lang="ru" data-bs-theme="dark">
+<html lang="ru" data-bs-theme="dark" data-site-theme="{{ page_theme|default:'default' }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,11 +10,15 @@
     <link href="{% static 'cartoons/css/bootstrap-icons.min.css' %}" rel="stylesheet">
     <link href="{% static 'cartoons/css/fonts.css' %}" rel="stylesheet">
     <link href="{% static_v 'cartoons/css/style.css' %}" rel="stylesheet">
+    {% if page_theme != 'scary' %}
+    <link href="{% static_v 'cartoons/css/winter.css' %}" rel="stylesheet">
+    {% endif %}
     {% block extra_head %}{% endblock %}
     <link rel="icon" type="image/x-icon" href="{% static 'favicon.ico' %}">
 </head>
 <body>
     <nav class="navbar navbar-expand-lg pb-0">
+        {% if page_theme == 'scary' %}
         <!-- Хэллоуинский паук на нитке (анимация в style.css) -->
         <div class="hw-spider" aria-hidden="true">
             <div class="hw-spider-thread"></div>
@@ -31,9 +35,16 @@
                 <circle class="hw-spider-eye" cx="21.7" cy="12" r="1.1"/>
             </svg>
         </div>
+        {% else %}
+        <div class="winter-ornament" aria-hidden="true">❄</div>
+        {% endif %}
         <div class="container pb-2">
             <a class="navbar-brand" href="{% url 'index' %}">
+                {% if page_theme == 'scary' %}
                 <img src="{% static 'cartoons/images/Logo-halloween.png' %}" alt="Logo" height="70">
+                {% else %}
+                <span class="winter-logo"><img src="{% static 'cartoons/images/Logo.png' %}" alt="Logo" height="70"><span class="winter-logo-hat" aria-hidden="true"></span></span>
+                {% endif %}
             </a>
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
                 <span class="navbar-toggler-icon"></span>
@@ -58,7 +69,7 @@
                         <!-- Выпадающее меню авторизованного пользователя -->
                         <li class="nav-item dropdown">
                             <a class="nav-link dropdown-toggle" href="#" id="userDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                                {{ user|display_name }}
+                                {% decorated_name user %}
                             </a>
                             <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="userDropdown">
                                 <li><a class="dropdown-item" href="{% url 'user_profile' username=user.username %}">Личная страница</a></li>
@@ -87,6 +98,7 @@
     </nav>
 
     {% block hw_bats %}
+    {% if page_theme == 'scary' %}
     <!-- Хэллоуинские летучие мыши (анимация в style.css); в редакторе
          блок переопределён пустым, чтобы не мешали рисовать -->
     <div class="hw-bats" aria-hidden="true">
@@ -103,6 +115,11 @@
         </div>
         {% endfor %}
     </div>
+    {% else %}
+    <div class="winter-snow" aria-hidden="true">
+        {% for i in "123456789" %}<span>❄</span>{% endfor %}
+    </div>
+    {% endif %}
     {% endblock %}
 
     <main class="container my-4">
@@ -358,8 +375,11 @@
         })();
     </script>
     <script src="{% static_v 'cartoons/js/search_bar.js' %}" data-search-url="{% url 'search' %}" data-set-mode-url="{% url 'set_search_tag_mode' %}" data-authenticated="{{ user.is_authenticated|yesno:'1,0' }}"></script>
-    <!-- Пасхалка: "boo" на клавиатуре - пролетает призрак -->
+    {% if page_theme == 'scary' %}
     <script src="{% static_v 'cartoons/js/halloween_boo.js' %}"></script>
+    {% else %}
+    <script src="{% static_v 'cartoons/js/winter_magic.js' %}"></script>
+    {% endif %}
     {% block hw_sparks %}
     <!-- Искры за курсором; в редакторе блок пустой - там своя кисть -->
     <script src="{% static_v 'cartoons/js/halloween_sparks.js' %}"></script>

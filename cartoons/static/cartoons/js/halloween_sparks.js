@@ -3,7 +3,9 @@
 // <span> с CSS-анимацией (.hw-spark в style.css), удаляется по её окончании.
 (function () {
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const COLORS = ['#FF7518', '#FFB347', '#7FFF00', '#B57EDC'];
+    const COLORS = document.documentElement.dataset.siteTheme === 'scary'
+        ? ['#FF7518', '#FFB347', '#7FFF00', '#B57EDC']
+        : ['#dff6ff', '#81d9ff', '#b7f4df', '#f9d487'];
     const MIN_DIST = 14;    // px между искрами - не сыпать на каждый пиксель
     const MAX_SPARKS = 40;  // потолок одновременно живых искр
 

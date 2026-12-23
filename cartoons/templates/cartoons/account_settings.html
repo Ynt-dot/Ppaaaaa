@@ -13,6 +13,7 @@
             <a href="?tab=password" class="btn btn-sm {% if active_tab == 'password' %}btn-dark{% else %}btn-outline-dark{% endif %}">Пароль</a>
             <a href="?tab=profile" class="btn btn-sm {% if active_tab == 'profile' %}btn-dark{% else %}btn-outline-dark{% endif %}">C-key и имя</a>
             <a href="?tab=description" class="btn btn-sm {% if active_tab == 'description' %}btn-dark{% else %}btn-outline-dark{% endif %}">О себе</a>
+            <a href="?tab=appearance" class="btn btn-sm {% if active_tab == 'appearance' %}btn-dark{% else %}btn-outline-dark{% endif %}">Оформление</a>
             <a href="?tab=blocklist" class="btn btn-sm {% if active_tab == 'blocklist' %}btn-dark{% else %}btn-outline-dark{% endif %}">Чёрный список</a>
         </div>
 
@@ -108,6 +109,35 @@
             </div>
         </div>
 
+        {% elif active_tab == 'appearance' %}
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title">Оформление профиля</h5>
+                <form method="post" action="{% url 'update_appearance' %}">
+                    {% csrf_token %}
+                    <label class="form-label" for="profile-theme">Тема</label>
+                    <select class="form-select" id="profile-theme" name="theme">
+                        <option value="default" {% if appearance.effective_theme == 'default' %}selected{% endif %}>По умолчанию</option>
+                        {% if appearance.scary_theme_allowed %}
+                        <option value="scary" {% if appearance.effective_theme == 'scary' %}selected{% endif %}>Страшная</option>
+                        {% endif %}
+                    </select>
+                    <div class="form-text mb-3">Вид вашего профиля, мультов и редактора.</div>
+                    <label class="form-label" for="profile-badge">Значок</label>
+                    <select class="form-select" id="profile-badge" name="badge">
+                        <option value="none" {% if not appearance.has_pumpkin_badge %}selected{% endif %}>Без значка</option>
+                        {% if appearance.pumpkin_badge_allowed %}
+                        <option value="pumpkin" {% if appearance.has_pumpkin_badge %}selected{% endif %}>Тыква</option>
+                        {% endif %}
+                    </select>
+                    {% if appearance.pumpkin_badge_allowed %}
+                    <div class="form-text">Вид со значком: <span class="pumpkin-user">{{ user|display_name }}</span></div>
+                    {% endif %}
+                    <button class="btn btn-success mt-3" type="submit">Сохранить</button>
+                </form>
+            </div>
+        </div>
+
         {% elif active_tab == 'blocklist' %}
         <div class="card shadow-sm">
             <div class="card-body">
@@ -121,7 +151,7 @@
                 <ul id="blocklist-items" class="list-group">
                     {% for blocked_user in blocklist %}
                     <li class="list-group-item d-flex justify-content-between align-items-center" data-username="{{ blocked_user.username }}">
-                        <a href="{{ blocked_user|profile_url }}">{{ blocked_user|display_name }}</a>
+                        <a href="{{ blocked_user|profile_url }}">{% decorated_name blocked_user %}</a>
                         <button type="button" class="btn btn-sm btn-outline-secondary blocklist-remove-btn"
                                 data-block-url="{% url 'toggle_block_user' blocked_user.username %}">
                             Убрать
@@ -203,7 +233,7 @@
                     const li = document.createElement('li');
                     li.className = 'list-group-item d-flex justify-content-between align-items-center';
                     li.dataset.username = data.username;
-                    li.innerHTML = '<a href="' + data.profile_url + '">' + escapeHtml(data.display_name) + '</a>' +
+                    li.innerHTML = '<a href="' + data.profile_url + '">' + (data.author_badge ? '<span class="pumpkin-user">' + escapeHtml(data.display_name) + '</span>' : escapeHtml(data.display_name)) + '</a>' +
                         '<button type="button" class="btn btn-sm btn-outline-secondary blocklist-remove-btn" ' +
                         'data-block-url="' + data.block_url + '">Убрать</button>';
                     list.appendChild(li);

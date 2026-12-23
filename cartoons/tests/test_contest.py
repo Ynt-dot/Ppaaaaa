@@ -5,10 +5,10 @@ import tempfile
 
 from django.conf import settings
 from django.contrib.auth.models import User
-from django.test import TestCase, override_settings
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
-from cartoons.models import Cartoon, Comment
+from cartoons.models import Cartoon, Comment, ContestAppearance
 from cartoons.templatetags.cartoon_tags import balanced_row_sizes
 
 
@@ -179,3 +179,94 @@ class BalancedRowsTests(ContestTestCase):
         self.assertEqual(html.count('w-100 d-none d-md-block'), 1)
         self.assertLess(html.index('m2'), html.index('w-100 d-none'))
         self.assertLess(html.index('w-100 d-none'), html.index('m3'))
+
+
+class ContestAppearanceTests(ContestTestCase):
+    def setUp(self):
+        super().setUp()
+        self.write_contest('halloween', '<h1>Конкурс</h1>')
+        self.write_contest('another', '<h1>Другой конкурс</h1>')
+        self.root = User.objects.create_superuser(
+            'root', 'root@example.com', 'x')
+        self.staff = User.objects.create_user(
+            'staff', password='x', is_staff=True)
+        self.user = User.objects.create_user('regular', password='x')
+        self.url = reverse('contest', args=['halloween'])
+        self.change_url = reverse('update_contest_theme', args=['halloween'])
+
+    def test_default_and_hidden_menu(self):
+        self.assertContains(self.client.get(self.url),
+                            'data-site-theme="default"')
+        for user in (None, self.user, self.staff):
+            self.client.logout()
+            if user:
+                self.client.force_login(user)
+            self.assertNotContains(self.client.get(self.url),
+                                   'id="contest-theme"')
+        self.client.force_login(self.root)
+        self.assertContains(self.client.get(self.url), 'id="contest-theme"')
+        self.assertFalse(ContestAppearance.objects.exists())
+
+    def test_switch_theme_for_one_contest_and_restore_default(self):
+        self.client.force_login(self.root)
+        response = self.client.post(self.change_url, {'theme': 'scary'})
+        self.assertRedirects(response, self.url)
+        self.assertEqual(ContestAppearance.objects.get(
+            slug='halloween').theme, 'scary')
+        self.client.logout()
+        response = self.client.get(self.url)
+        self.assertContains(response, 'data-site-theme="scary"')
+        self.assertContains(response, 'Logo-halloween.png')
+        self.assertContains(response, 'Шёпот из склепа')
+        self.assertNotContains(response, 'css/winter.css')
+        self.assertContains(self.client.get(reverse('contest', args=['another'])),
+                            'data-site-theme="default"')
+        self.client.force_login(self.root)
+        self.assertRedirects(self.client.post(
+            self.change_url, {'theme': 'default'}), self.url)
+        self.assertContains(self.client.get(self.url),
+                            'data-site-theme="default"')
+
+    def test_no_forged_permission(self):
+        for user in (None, self.user, self.staff):
+            self.client.logout()
+            if user:
+                self.client.force_login(user)
+            response = self.client.post(self.change_url, {
+                'theme': 'scary', 'is_superuser': '1'})
+            self.assertEqual(response.status_code, 403)
+        self.assertFalse(ContestAppearance.objects.exists())
+
+    def test_get_invalid_theme_and_unknown_contest_cannot_save(self):
+        self.client.force_login(self.root)
+        self.assertEqual(self.client.get(
+            self.change_url + '?theme=scary').status_code, 405)
+        self.assertEqual(self.client.post(
+            self.change_url, {'theme': 'invalid'}).status_code, 403)
+        self.assertEqual(self.client.post(
+            reverse('update_contest_theme', args=['missing']),
+            {'theme': 'scary'}).status_code, 404)
+        self.assertFalse(ContestAppearance.objects.exists())
+
+    def test_csrf_required_even_for_superuser(self):
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.root)
+        response = client.post(self.change_url, {'theme': 'scary'})
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(ContestAppearance.objects.exists())
+        response = client.get(self.url)
+        self.assertContains(response, 'csrfmiddlewaretoken')
+        token = client.cookies['csrftoken'].value
+        response = client.post(self.change_url, {
+            'theme': 'scary', 'csrfmiddlewaretoken': token})
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(ContestAppearance.objects.get(
+            slug='halloween').theme, 'scary')
+
+    def test_contest_cards_keep_halloween_mark_in_default_theme(self):
+        cartoon = Cartoon.objects.create(title='m', tags=['хэллоуин'])
+        self.write_contest('halloween', '{%% cartoons %d %%}' % cartoon.pk)
+        response = self.client.get(self.url)
+        self.assertContains(response, 'data-site-theme="default"')
+        self.assertContains(response, 'hw-event-card')
+        self.assertContains(response, 'hw-event-badge')

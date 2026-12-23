@@ -23,7 +23,7 @@
                     </button>
                 </div>
                 {% endif %}
-                <h2 class="h4 mb-0 mt-2">{{ profile_display_name }}</h2>
+                <h2 class="h4 mb-0 mt-2">{% decorated_name profile_user %}</h2>
                 <p class="text-muted small mb-1">@{{ profile_user.username }}</p>
                 <p class="text-muted small mb-1">Зарегистрирован: {{ profile_user.date_joined|date:"d.m.Y" }}</p>
                 <p class="mb-0">Мультов: {{ total_cartoons }}</p>
@@ -37,6 +37,26 @@
                 {% endif %}
             </div>
         </div>
+
+        {% if user.is_superuser %}
+        <details class="card shadow-sm mt-3">
+            <summary class="card-header">Доступ к оформлению</summary>
+            <form method="post" action="{% url 'manage_appearance' profile_user.username %}" class="card-body">
+                {% csrf_token %}
+                <label for="scary-access" class="form-label">Страшная тема</label>
+                <select id="scary-access" name="scary_theme_allowed" class="form-select form-select-sm mb-3">
+                    <option value="0" {% if not profile_preference.scary_theme_allowed %}selected{% endif %}>Нет доступа</option>
+                    <option value="1" {% if profile_preference.scary_theme_allowed %}selected{% endif %}>Доступна</option>
+                </select>
+                <label for="pumpkin-access" class="form-label">Значок тыквы</label>
+                <select id="pumpkin-access" name="pumpkin_badge_allowed" class="form-select form-select-sm mb-3">
+                    <option value="0" {% if not profile_preference.pumpkin_badge_allowed %}selected{% endif %}>Нет доступа</option>
+                    <option value="1" {% if profile_preference.pumpkin_badge_allowed %}selected{% endif %}>Доступен</option>
+                </select>
+                <button class="btn btn-success btn-sm" type="submit">Сохранить доступ</button>
+            </form>
+        </details>
+        {% endif %}
 
         {% if profile_description %}
         <div class="card shadow-sm mt-3">
@@ -463,8 +483,8 @@
     {% if active_tab == 'comments' %}
     const COMMENTS_API = "{% url 'user_profile_comments' profile_user.username %}";
     const IS_AUTHENTICATED = {{ user.is_authenticated|yesno:'true,false' }};
-    // SVG-тыква вместо сердечка лайка (общий шаблон _pumpkin_icon.html)
-    const PUMPKIN_ICON = '{% filter escapejs %}{% include 'cartoons/_pumpkin_icon.html' %}{% endfilter %}';
+    // Сезонный значок лайка (общий шаблон _season_like.html)
+    const LIKE_ICON = '{% filter escapejs %}{% include 'cartoons/_season_like.html' %}{% endfilter %}';
 
     const commentsList = document.getElementById('profile-comments-list');
     const loadMoreContainer = document.getElementById('profile-load-more-container');
@@ -483,7 +503,7 @@
 
     function buildCommentHTML(c) {
         const authorHTML = c.author_url
-            ? '<a href="' + escapeHtml(c.author_url) + '" class="username-link">' + escapeHtml(c.author) + '</a>'
+            ? '<a href="' + escapeHtml(c.author_url) + '" class="username-link">' + (c.author_badge ? '<span class="pumpkin-user">' + escapeHtml(c.author) + '</span>' : escapeHtml(c.author)) + '</a>'
             : escapeHtml(c.author);
         const likedClass = c.user_liked ? 'btn-danger' : 'btn-outline-danger';
         const cartoonLink = '<a href="' + escapeHtml(c.cartoon_url) + '" class="text-muted">' + escapeHtml(c.cartoon_title) + '</a>';
@@ -493,8 +513,8 @@
             ? '<a href="' + escapeHtml(c.avatar_link_url) + '">' + avatarImg + '</a>'
             : avatarImg;
         const likeHTML = IS_AUTHENTICATED
-            ? '<button class="btn btn-sm ' + likedClass + ' comment-like-btn" data-comment-id="' + c.id + '">' + PUMPKIN_ICON + ' <span class="comment-likes-count">' + c.likes_count + '</span></button>'
-            : '<span class="text-muted small">' + PUMPKIN_ICON + ' ' + c.likes_count + '</span>';
+            ? '<button class="btn btn-sm ' + likedClass + ' comment-like-btn" data-comment-id="' + c.id + '">' + LIKE_ICON + ' <span class="comment-likes-count">' + c.likes_count + '</span></button>'
+            : '<span class="text-muted small">' + LIKE_ICON + ' ' + c.likes_count + '</span>';
         return '<div class="comment-item border-bottom py-2" data-comment-id="' + c.id + '">' +
             '<div class="d-flex gap-2 align-items-start">' +
             '<div class="flex-shrink-0">' + avatarLink + '</div>' +
