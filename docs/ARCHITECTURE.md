@@ -112,8 +112,8 @@ cartoons/                  # единственное Django-приложени�
   utils.py                   # сборка GIF, письмо верификации email
   templatetags/cartoon_tags.py  # фильтры time_ago, profile_url, display_name
   management/commands/delete_unverified_users.py  # чистка неподтверждённых аккаунтов
-  static/cartoons/js/editor.js   # рисование, покадровый редактор
-  static/cartoons/js/player.js   # проигрыватель кадров на странице мульта
+  components/AnimateFX/web/editor.js  # рисование, покадровый редактор
+  components/Panetix/web/player.js   # общий проигрыватель локальных и опубликованных мультов
   static/cartoons/js/comments.js # блок комментариев (страница мульта, конкурсы)
   templates/cartoons/            # шаблоны страниц
 templates/                 # общие шаблоны (base.html, registration/*)

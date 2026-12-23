@@ -4,6 +4,7 @@
 {% block title %}{{ cartoon.title }}{% endblock %}
 
 {% block extra_head %}
+<link rel="stylesheet" href="{% static_v 'panetix/player.css' %}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Ппааааа">
 <meta property="og:title" content="{{ cartoon.title }}">
@@ -25,17 +26,20 @@
 <div class="row">
     <div class="col-md-8">
 
-        {% if frames %}
+        {% if frame_count %}
         <div class="card shadow mb-3">
-            <img id="frame-display" src="" alt="Кадр" class="card-img-top frame-display-img">
+            <div class="panetix-stage" data-url="{% url 'frame_batch' cartoon.pk %}" data-count="{{ frame_count }}" data-version="{{ frame_version }}" data-fps="{{ cartoon.fps }}">
+                <img id="frame-display" hidden alt="Кадр" class="card-img-top frame-display-img">
+                <span class="panetix-wheel" role="status" aria-label="Загрузка"></span>
+            </div>
             <div class="card-footer">
                 <div class="d-flex align-items-center gap-2 mb-2">
                     <span>Кадр</span>
-                    <input type="range" id="frame-slider" class="form-range" min="0" max="0" value="0">
+                    <input type="range" id="frame-slider" disabled class="form-range" min="0" max="0" value="0">
                     <span id="frame-counter">0 / 0</span>
                 </div>
                 <div class="d-flex align-items-center gap-2">
-                    <button id="play-pause-btn" class="btn btn-github">▶️ Воспроизвести</button>
+                    <button id="play-pause-btn" disabled class="btn btn-github">▶️ Воспроизвести</button>
                     {% if can_download_cartoon %}
                     <form method="post" action="{% url 'download_cartoon' cartoon.pk %}" class="d-inline">
                         {% csrf_token %}
@@ -203,17 +207,7 @@
 {% endblock %}
 
 {% block extra_scripts %}
-{% if frames %}
-{# кадры - только через json_script: он экранирует </script> внутри данных #}
-{{ frames|json_script:"frames-data" }}
-{{ frame_backgrounds|json_script:"frame-backgrounds-data" }}
-<script>
-    window.framesData = JSON.parse(
-        document.getElementById('frames-data').textContent);
-    window.frameBackgrounds = JSON.parse(
-        document.getElementById('frame-backgrounds-data').textContent);
-    window.fps = {{ cartoon.fps }};
-</script>
+{% if frame_count %}
 <script src="{% static_v 'panetix/player.js' %}"></script>
 {% endif %}
 <script src="{% static_v 'cartoons/js/comments.js' %}"></script>

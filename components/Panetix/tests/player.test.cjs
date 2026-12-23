@@ -18,7 +18,7 @@ function makeTarget() {
         async fire(name, event = {}) { return listeners.get(name)?.(event); }
     };
 }
-async function setup(published) {
+async function setup(published, network) {
     const elements = new Map([...html.matchAll(/\bid="([^"]+)"/g)]
         .map(([,id])=>[id,makeTarget()]));
     const document = {...makeTarget(), getElementById: id=>elements.get(id) || null};
@@ -37,6 +37,11 @@ async function setup(published) {
         setInterval(fn,delay) { const id=++serial;timers.set(id,{fn,delay});return id; },
         clearInterval(id) { timers.delete(id); }
     };
+    if (network) {
+        document.querySelector = () => network.stage;
+        Object.assign(context, {URL, AbortController, setTimeout, clearTimeout,
+            location:new URL("https://site.test/"), fetch:network.fetch});
+    }
     vm.runInNewContext(source,context);
     await document.fire("DOMContentLoaded");
     const $ = id=>elements.get(id);
@@ -97,4 +102,39 @@ test("published site cartoons play without a local file input or codec interacti
     assert.equal($("frame-display").style.backgroundColor,"#000000");
     await $("play-pause-btn").fire("click");
     assert.equal(timers.size,0);
+});
+
+test("stream cancels stale seeks, retries failures and caches the last batch", async () => {
+    const wheel = {};
+    const requests = [];
+    const network = {
+        stage: {dataset:{url:"/frames/", count:"52", fps:"12", version:"v1"}, querySelector:()=>wheel},
+        fetch(url, {signal}) {
+            return new Promise(resolve => requests.push({url, signal, resolve}));
+        }
+    };
+    const {$, tick} = await setup({}, network);
+    const slider = $("frame-slider");
+    assert.equal(requests[0].url.search, "?start=0&version=v1");
+    assert.equal(wheel.hidden, false);
+    slider.value = 49;
+    const seek = slider.fire("input");
+    assert.equal(requests[0].signal.aborted, true);
+    assert.equal(requests[1].url.searchParams.get("start"), "48");
+    requests[0].resolve({ok:false, status:409});
+    requests[1].resolve({ok:false, status:503});
+    await seek;
+    assert.equal($("play-pause-btn").textContent, "Повторить");
+    await $("play-pause-btn").fire("click");
+    requests[2].resolve({ok:true, json:()=>({
+        frames:Array(4).fill("data:image/png;base64,AA=="), colors:Array(4).fill("#000000")
+    })});
+    await new Promise(setImmediate);
+    assert.equal($("frame-counter").textContent, "50 / 52");
+    tick();
+    await new Promise(setImmediate);
+    assert.equal($("frame-counter").textContent, "51 / 52");
+    assert.equal(requests.length, 4);
+    assert.equal(requests[3].url.searchParams.get("start"), "0");
+    requests[3].resolve({ok:false, status:503});
 });

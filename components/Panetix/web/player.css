@@ -3,3 +3,22 @@
 .panetix-player #frame-display[hidden] {display:none;}
 .panetix-player #frame-counter {white-space:nowrap;}
 .panetix-player #panetix-description {white-space:pre-wrap; overflow-wrap:anywhere;}
+
+.panetix-stage { position:relative; }
+.panetix-stage:has(img[hidden]):has(.panetix-wheel:not([hidden])) { min-height:clamp(150px,32vw,360px); }
+.panetix-wheel:not([hidden]) {
+    position:absolute;
+    inset:0;
+    margin:auto;
+    width:68px;
+    height:68px;
+    border-radius:50%;
+    box-shadow:0 2px 12px #0003;
+    background:#fffaf0 center/58px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='none' stroke-linecap='round'%3E%3Cpath d='M48 13C28 -3 3 16 9 39S51 63 56 33' stroke='%23271f24' stroke-width='5'/%3E%3Cpath d='M41 8Q18 2 9 24Q1 50 31 58Q50 60 58 38' stroke='%23271f24' stroke-width='1.5'/%3E%3Cpath d='M44 17Q30 6 16 24M52 10l5 -6M56 17l6 -2M50 24l6 3' stroke='%23ef7321' stroke-width='4'/%3E%3C/svg%3E");
+    animation:panetix-spin .86s steps(12) infinite;
+    pointer-events:none;
+}
+@keyframes panetix-spin { to { transform:rotate(360deg); } }
+@media (prefers-reduced-motion:reduce) {
+    .panetix-wheel:not([hidden]) { animation:none; }
+}

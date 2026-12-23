@@ -18,6 +18,7 @@ urlpatterns = [
     path('panetix/', views.panetix, name='panetix'),
     path('new/', views.editor, name='editor_create'),
     path('edit/<int:pk>/', views.editor, name='editor_edit'),
+    path("cartoon/<int:pk>/frames/", views.frame_batch, name="frame_batch"),
     path('cartoon/<int:pk>/', views.detail, name='detail'),
     path('cartoon/<int:pk>/download/', views.download_cartoon, name='download_cartoon'),
     path(

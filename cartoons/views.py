@@ -454,6 +454,27 @@ def _get_comment_sort(request):
     return request.session.get('comment_sort', 'popular')
 
 
+@require_GET
+def frame_batch(request, pk):
+    cartoon = get_object_or_404(
+        Cartoon.objects.only("frames_data", "frame_backgrounds", "updated_at"), pk=pk)
+    try:
+        start = int(request.GET.get("start", "0"))
+    except ValueError:
+        raise Http404
+    if not 0 <= start < _frames_count(cartoon):
+        raise Http404
+    if request.GET.get("version") != cartoon.updated_at.isoformat():
+        return HttpResponse(status=409)
+    end = start + 24
+    response = JsonResponse({
+        "frames": cartoon.frames_data[start:end],
+        "colors": cartoon.frame_backgrounds_full()[start:end],
+    })
+    response["Cache-Control"] = "no-store"
+    return response
+
+
 def detail(request, pk):
     cartoon = get_object_or_404(
         Cartoon.objects.select_related(
@@ -558,9 +579,8 @@ def detail(request, pk):
         'has_continuations': has_continuations,
     }
     if cartoon.frames_data:
-        # в шаблоне - через json_script: он экранирует </script> в данных
-        context['frames'] = cartoon.frames_data
-        context['frame_backgrounds'] = cartoon.frame_backgrounds_full()
+        context["frame_count"] = _frames_count(cartoon)
+        context["frame_version"] = cartoon.updated_at.isoformat()
         context['can_download_cartoon'] = (
             request.user.is_authenticated and
             (request.user.is_superuser or cartoon.author_id == request.user.pk)

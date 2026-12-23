@@ -32,11 +32,15 @@ class FramesXssTests(TestCase):
         self.cartoon = Cartoon.objects.create(
             title='x', frames_data=[PNG_FRAME, XSS])
 
-    def test_detail_page_escapes_frames(self):
+    def test_detail_page_excludes_frames(self):
         html = self.client.get(
             reverse('detail', args=[self.cartoon.pk])).content.decode()
         self.assertNotIn('<script>window.__pwned', html)
-        self.assertIn('\\u003C/script\\u003E', html)
+        self.assertNotIn("window.__pwned", html)
+        response = self.client.get(reverse("frame_batch", args=[self.cartoon.pk]),
+                                   {"version": self.cartoon.updated_at.isoformat()})
+        self.assertEqual(response["Content-Type"], "application/json")
+        self.assertEqual(response.json()["frames"][1], XSS)
 
     def test_continue_editor_escapes_frames(self):
         html = self.client.get(

@@ -1,18 +1,21 @@
 <!doctype html>
 <html lang="ru" data-bs-theme="dark">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Panetix 1.0.1</title>
+<title>Panetix 1.0.2</title>
 <link rel="stylesheet" href="vendor/bootstrap.min.css">
 <link rel="stylesheet" href="player.css">
 </head>
 <body class="container py-4">
 <main class="panetix-player">
-    <h1 class="h3">Panetix <small class="text-muted">1.0.1</small></h1>
+    <h1 class="h3">Panetix <small class="text-muted">1.0.2</small></h1>
     <label for="panetix-file" class="form-label">Открыть мульт (.ppaaaaa / .2p5a)</label>
     <input id="panetix-file" class="form-control mb-3" type="file" accept=".ppaaaaa,.2p5a">
     <p id="panetix-status" role="status">Выберите файл. Он не отправляется в интернет.</p>
     <div class="card shadow mb-3">
-        <img id="frame-display" alt="Кадр" class="card-img-top" hidden>
+        <div class="panetix-stage">
+            <img id="frame-display" alt="Кадр" class="card-img-top" hidden>
+            <span class="panetix-wheel" role="status" aria-label="Загрузка" hidden></span>
+        </div>
         <div class="card-footer">
             <div class="d-flex align-items-center gap-2 mb-2">
                 <span>Кадр</span><input type="range" id="frame-slider" class="form-range" min="0" max="0" value="0" disabled>

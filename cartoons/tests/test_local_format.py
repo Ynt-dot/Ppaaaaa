@@ -58,6 +58,25 @@ class LocalFormatTests(TestCase):
         self.assertContains(response, 'accept=".ppaaaaa,.2p5a"')
         self.assertContains(response, 'panetix/player.js')
 
+    def test_frame_batches(self):
+        self.cartoon.frames_data = [PNG_FRAME] * 26
+        self.cartoon.save()
+        page = self.client.get(reverse("detail", args=[self.cartoon.pk]))
+        self.assertNotContains(page, 'id="frames-data"')
+        url = reverse("frame_batch", args=[self.cartoon.pk])
+        self.assertContains(page, url)
+        params = {"version": self.cartoon.updated_at.isoformat()}
+        first = self.client.get(url, params).json()
+        self.assertEqual(first["frames"], [PNG_FRAME] * 24)
+        self.assertEqual(first["colors"][0], "#000000")
+        tail = self.client.get(url, dict(params, start=24)).json()
+        self.assertEqual(tail["frames"], [PNG_FRAME] * 2)
+        for start in (-1, 26, "bad"):
+            self.assertEqual(self.client.get(url, dict(params, start=start)).status_code, 404)
+        self.assertEqual(self.client.get(url, {"version": "old"}).status_code, 409)
+        self.cartoon.refresh_from_db()
+        self.assertEqual(self.cartoon.views_count, 1)
+
     def test_published_cartoon_download_only_author_or_superuser(self):
         url = reverse('detail', args=[self.cartoon.pk])
         endpoint = reverse('download_cartoon', args=[self.cartoon.pk])
