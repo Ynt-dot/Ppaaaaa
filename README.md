@@ -53,7 +53,7 @@
     `pwd`!  
     Должно выдать строчку, похожую на `/var/www/u0000006/data/www/ppaaaaa.ru` (вместо `u0000006` имя вашего пользователя).
 10. **Важно:** перед созданием проекта удалите все файлы и папки из каталога вашего сайта!  
-    Склонируйте репозиторий командой: `git clone https://github.com/Ynt-dot/Ppaaaaa.git .` (Не забудьте точку в конце!)!
+    Склонируйте репозиторий командой: `git clone https://github.com/Animatic-Labs/Ppaaaaa.git .` (Не забудьте точку в конце!)!
 11. `CFLAGS="-std=c99" pip install -r requirements-prod.txt`  
     (`CFLAGS="-std=c99"` нужен для сборки `mysqlclient` - без него сборка его C-расширения может упасть на некоторых системах.)
 12. Скопируйте Ppaaaaa/local_settings.py.example в Ppaaaaa/local_settings.py и отредактируйте под своё окружение (Укажите параметры базы данных, секретный ключ и т.д.!)!
@@ -112,6 +112,15 @@
 
 ### 2. Обновление продакшена (Linux)
 
+Если сайт был склонирован до переноса Ppaaaaa в Animatic Labs, один раз обновите адрес `origin` из корневого каталога сайта, прежде чем выполнить `git pull`:
+
+```bash
+git remote set-url origin https://github.com/Animatic-Labs/Ppaaaaa.git
+git remote -v
+```
+
+Это изменяет только адрес репозитория в локальном клоне. Заново клонировать сайт или переключать ветку не нужно.
+
 1. Убедитесь, что вы в каталоге сайта и активировали виртуальное окружение (`source djangoenv/bin/activate`)!
 2. `git pull`  
     Если вы внесли изменения в важные файлы, гит может потребовать совершить комит (вряд ли стоит это делать). Решайте по ситуации. Один из выходов:
@@ -135,7 +144,7 @@
 
 ### 3. Установка на Windows (для разработки)
 
-1. Склонируйте репозиторий любым удобным способом (Например с помщью `git clone https://github.com/Ynt-dot/Ppaaaaa.git .`)
+1. Склонируйте репозиторий любым удобным способом (например, с помощью `git clone https://github.com/Animatic-Labs/Ppaaaaa.git .`).
 2. `python3 --version`  
     **ВАЖНО!** Python должен быть предварительно установлен
 3. `python3 -m venv venv`
@@ -151,6 +160,8 @@
     1. Для остановки нажмите **Ctrl+C**!
 
 ### 4. Обновление на Windows (для разработки)
+
+Если `origin` ещё указывает на прежний адрес, выполните `git remote set-url origin https://github.com/Animatic-Labs/Ppaaaaa.git` из корня Ppaaaaa. В GitHub Desktop также можно изменить адрес через Repository -> Repository Settings -> Remote.
 
 1. Убедитесь, что вы в каталоге сайта и активировали виртуальное окружение (`source venv/bin/activate`)!
 2. `git pull`.

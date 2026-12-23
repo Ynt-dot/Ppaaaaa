@@ -45,6 +45,10 @@ class IndexSortTests(TestCase):
             titles.index('old but liked'), 0,
             'more-liked cartoon should sort first')
 
+    def test_repository_link_points_to_organization(self):
+        response = self.client.get(reverse('index'))
+        self.assertContains(response, 'href="https://github.com/Animatic-Labs/Ppaaaaa"')
+
     def test_unique_views_count_is_correct(self):
         resp = self.client.get(reverse('index'), {'sort': 'popular'})
         by_title = {c.title: c for c in resp.context['cartoons']}
