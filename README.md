@@ -12,7 +12,7 @@
 ## Документация
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) - как устроен код: модели, ключевые сценарии, известные архитектурные решения.
-- [docs/COMPONENTS.md](docs/COMPONENTS.md) - Animate FX, Panetix, локальные файлы и подмодули (delta 1).
+- [docs/COMPONENTS.md](docs/COMPONENTS.md) - Animate FX, Panetix, локальные файлы и зафиксированные релизы (delta 1).
 - [docs/OPERATIONS.md](docs/OPERATIONS.md) - эксплуатация уже работающего сервера: cron, сброс пароля, логи, инциденты.
 
 ## Инструкции
@@ -80,7 +80,12 @@
     2. Очень рекомендуется сгенерировать секретный ключ командой `python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"` и вствить в поле SECRET_KEY
     3. (Опционально)  
     В секции STATIC_ROOT вставьте: `STATIC_ROOT='static/'` (По идее и без этого должно работать но для надёжности можно сделать)!
-13. `python manage.py collectstatic --noinput`
+13. Начиная с delta 1, проверьте целостность встроенных релизов Animate FX и Panetix перед сборкой статики:
+    ```bash
+    python scripts/manage_components.py verify
+    python manage.py collectstatic --noinput
+    ```
+    Если проверка не прошла, остановитесь и проверьте состояние репозитория. Сами компоненты уже входят в Ppaaaaa (каталог `components/`), поэтому отдельно скачивать их, устанавливать Node.js или подключать Git Submodules на сервере не нужно.
 14. `python manage.py migrate`
 15. Создайте в корневом каталоге вашего сайта конфигурационный файл с именем passenger_wsgi.py и запишите в нём следующее:
 
@@ -114,7 +119,16 @@
     2. Сохранить себе куда-нибудь эти изменения.
     3. Откатить изменения к состоянию репозитория (`git checkout -- [путь изменённого файла]`).
     4. Теперь можно спокойно выполнить `git pull`.
-3. После обновления убедитесь, что проект работает (Выполните миграции и т.д.)! Для этого повторите пункты 11, 13 и 14 предыдущей инструкции (`CFLAGS="-std=c99" pip install -r requirements-prod.txt`, `collectstatic`, `migrate`)!
+3. После обновления до delta 1 или более новой версии проверьте встроенные релизы компонентов и выполните обычные команды обновления:
+    ```bash
+    python scripts/manage_components.py verify
+    CFLAGS="-std=c99" pip install -r requirements-prod.txt
+    python manage.py collectstatic --noinput
+    python manage.py migrate
+    ```
+    Выполняйте следующие команды только после успешного завершения предыдущих. Проверка компонентов работает без сети. Если она не прошла, не продолжайте обновление до исправления файлов. `git pull` уже получает зафиксированные релизы вместе с кодом сайта.
+
+    При переходе с gamma 3 на delta 1 вместо обычного `collectstatic` рекомендуется один раз выполнить `python manage.py collectstatic --clear --noinput`, чтобы убрать старые файлы редактора и проигрывателя. Используйте `--clear` только если `STATIC_ROOT` указывает на каталог с генерируемой статикой, а не на медиафайлы или другой каталог с пользовательскими данными.
     1. Бонусом можно прописать `touch passenger_wsgi.py`.
 4. Не забудье обновить `Ppaaaaa\local_settings.py` на основе `Ppaaaaa\local_settings.py.example`!
 5. Чтобы увидеть изменения, вам необходимо перезапустить проект. Для этого создайте файл **.restart-app** в корневой директории вашего сайта (`touch .restart-app`). После перезапуска проекта файл будет удалён автоматически.

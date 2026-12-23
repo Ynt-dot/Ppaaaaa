@@ -21,9 +21,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def component(name):
-    pinned = ROOT / "components" / name / "web"
-    sibling = ROOT.parent / name / "web"
-    return pinned if (pinned / "index.html").is_file() else sibling
+    return ROOT / "components" / name / "web"
 
 
 @contextmanager

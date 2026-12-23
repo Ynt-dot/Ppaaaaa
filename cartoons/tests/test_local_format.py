@@ -211,7 +211,7 @@ class ComponentAssetsTests(SimpleTestCase):
     def test_format_implementations_are_synchronized(self):
         editor = finders.find('animatefx/ppaaaaa.js')
         player = finders.find('panetix/ppaaaaa.js')
-        self.assertTrue(editor and player, 'Initialize both components')
+        self.assertTrue(editor and player, 'Restore both locked components')
         self.assertEqual(Path(editor).read_bytes(), Path(player).read_bytes())
 
     def test_components_are_served_via_url_paths(self):

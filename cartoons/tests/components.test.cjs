@@ -4,9 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const root = path.resolve(__dirname,"../..");
 function resolveComponent(name) {
-    const pinned=path.join(root,"components",name,"web","ppaaaaa.js");
-    const sibling=path.join(root,"..",name,"web","ppaaaaa.js");
-    return fs.existsSync(pinned)?pinned:sibling;
+    return path.join(root,"components",name,"web","ppaaaaa.js");
 }
 const editorPath=resolveComponent("AnimateFX");
 const playerPath=resolveComponent("Panetix");

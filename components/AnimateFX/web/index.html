@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="ru" data-bs-theme="dark" data-site-theme="default">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Animate FX 1.0.0</title>
+<link rel="stylesheet" href="vendor/bootstrap.min.css">
+<link rel="stylesheet" href="vendor/bootstrap-icons.min.css">
+<link rel="stylesheet" href="editor.css">
+<style>:root{--hw-poison:#356680;--hw-pumpkin:#81d9ff;--accent-rgb:129,217,255}body{padding:1rem}.editor-left{max-width:100%}</style>
+</head><body>
+<header class="container mb-3"><h1 class="h4">Animate FX <small class="text-muted">1.0.0</small></h1></header>
+<div class="container">
+    <div class="row">
+        <!-- Скрытая форма для отправки данных -->
+        
+
+        <!-- Левая колонка: редактор (фиксированная ширина) -->
+        <div class="col-auto">
+            <div class="editor-left">
+                <!-- Canvas -->
+                <div class="canvas-container">
+                    <div class="canvas-wrapper">
+                        <canvas id="background-canvas" width="3000" height="2000"></canvas>
+                        <canvas id="draw-canvas" width="3000" height="2000"></canvas>
+                        <canvas id="cursor-canvas" width="3000" height="2000"></canvas>
+                    </div>
+                </div>
+
+                <!-- Панель инструментов -->
+                <div class="toolbar">
+                    <!-- Добавить кадр -->
+                    <div class="tool-group">
+                        <button type="button" class="tool-btn" id="add-frame" title="Добавить кадр">
+                            <i class="bi bi-plus-square"></i>
+                        </button>
+                        <button type="button" class="tool-btn" id="delete-frame" title="Удалить кадр">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </div>
+
+                    <!-- Предпросмотр и сохранение -->
+                    <div class="tool-group">
+                        <button type="button" class="tool-btn" id="preview-btn" title="Предпросмотр">
+                            <i class="bi bi-play-fill"></i>
+                        </button>
+                        <button type="button" class="tool-btn" id="save-btn" title="Сохранить">
+                            <i class="bi bi-save"></i>
+                        </button>
+                    </div>
+
+                    
+                    <div class="tool-group">
+                        <button type="button" class="tool-btn" id="import-file" title="Открыть файл .ppaaaaa или .2p5a" aria-label="Открыть файл .ppaaaaa или .2p5a"><i class="bi bi-folder2-open"></i></button>
+                        <input type="file" id="cartoon-file" accept=".ppaaaaa,.2p5a" hidden>
+                    </div>
+                    
+                    <!-- Инструменты рисования -->
+                    <div class="tool-group">
+                        <button type="button" class="tool-btn" id="pencil-tool" title="Карандаш">
+                            <i class="bi bi-pencil"></i>
+                        </button>
+                        <button type="button" class="tool-btn" id="eraser-tool" title="Ластик">
+                            <i class="bi bi-eraser"></i>
+                        </button>
+                        <button type="button" class="tool-btn" id="bg-toggle" title="Фон холста: чёрный / белый">
+                            <i class="bi bi-circle-half"></i>
+                        </button>
+                    </div>
+
+                    <!-- Размер кисти -->
+                    <div class="tool-group">
+                        <button type="button" class="tool-btn size-btn" data-size="10" title="Размер 10px">
+                            <div class="brush-dot"></div>
+                        </button>
+                        <button type="button" class="tool-btn size-btn active" data-size="20" title="Размер 20px">
+                            <div class="brush-dot"></div>
+                        </button>
+                        <button type="button" class="tool-btn size-btn" data-size="25" title="Размер 25px">
+                            <div class="brush-dot"></div>
+                        </button>
+                        <button type="button" class="tool-btn size-btn" data-size="45" title="Размер 45px">
+                            <div class="brush-dot"></div>
+                        </button>
+                        <button type="button" class="tool-btn size-btn" data-size="85" title="Размер 85px">
+                            <div class="brush-dot"></div>
+                        </button>
+                    </div>
+
+                    <!-- Цвет -->
+                    <div class="tool-group">
+                        <!-- "Чернила": контрастный к фону кадра цвет - белый на
+                             чёрном, чёрный на белом; editor.js меняет его вместе с фоном -->
+                        <button type="button" class="color-btn ink-color active" data-color="#ffffff" style="background: #ffffff;" title="Белый"></button>
+                        <button type="button" class="color-btn red" data-color="#ff0000" title="Красный"></button>
+                    </div>
+
+                    <!-- Хэллоуинские цвета (чёрный - в обычной группе выше) -->
+                    <div class="tool-group">
+                        
+                        <button type="button" class="color-btn" data-color="#81d9ff" style="background:#81d9ff" title="Ледяной голубой"></button>
+                        <button type="button" class="color-btn" data-color="#238b57" style="background:#238b57" title="Хвойный зелёный"></button>
+                        <button type="button" class="color-btn" data-color="#f9d487" style="background:#f9d487" title="Золотой"></button>
+                        <button type="button" class="color-btn" data-color="#be2949" style="background:#be2949" title="Клюквенный"></button>
+                        
+                    </div>
+                </div>
+
+                <!-- Полоса кадров (миниатюры) -->
+                <div class="frames-strip" id="frames-strip"></div>
+                <p id="file-status" role="status" class="small"></p>
+            </div>
+        </div>
+
+        <!-- Правая колонка: информация -->
+        <div class="col">
+            <div class="info-panel">
+                
+                
+                <p><strong>Горячие клавиши</strong><br>
+                    C - копировать кадр<br>
+                    V - вставить кадр<br>
+                    Z - отмена предыдущего действия<br>
+                    Равно - увеличить размер карандаша<br>
+                    Минус - уменьшить размер карандаша<br>
+                    B - карандаш<br>
+                    E - ластик<br>
+                    F - переключение в полноэкранный режим
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Модальное окно сохранения (тёмная тема) -->
+<div class="modal fade" id="saveModal" tabindex="-1" aria-labelledby="saveModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content bg-dark text-white">
+            <div class="modal-header border-secondary">
+                <h5 class="modal-title text-white" id="saveModalLabel">Сохранение мульта</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <label for="modal-title" class="form-label text-white-50">Название</label>
+                <input type="text" class="form-control bg-dark text-white border-secondary" id="modal-title" placeholder="Введите название" maxlength="100" autofocus>
+
+                <label for="modal-fps" class="form-label text-white-50 mt-2">FPS (кадров в секунду)</label>
+                <input type="number" class="form-control bg-dark text-white border-secondary" id="modal-fps" value="10" min="1" max="30">
+
+                <label for="modal-tags" class="form-label text-white-50 mt-2">Теги (ключевые слова, через запятую)</label>
+                <input type="text" class="form-control bg-dark text-white border-secondary" id="modal-tags" placeholder="например: смешной, котики">
+
+                <label for="modal-description" class="form-label text-white-50 mt-2">Описание</label>
+                <textarea class="form-control bg-dark text-white border-secondary" id="modal-description" rows="3" maxlength="1000" placeholder="Краткое описание мульта"></textarea>
+
+                <label for="file-extension" class="form-label text-white-50 mt-2">Расширение файла</label>
+                <select id="file-extension" class="form-select bg-dark text-white border-secondary">
+                    <option value=".ppaaaaa" selected>.ppaaaaa</option>
+                    <option value=".2p5a">.2p5a</option>
+                </select>
+
+                <!-- Фоновое сохранение (editor.js, sendCartoon): ход загрузки и ошибки -->
+                <div id="save-progress" class="text-white-50 small mt-3 d-none" role="status"></div>
+                <div id="save-error" class="alert alert-danger mt-3 mb-0 d-none" role="alert"></div>
+            </div>
+            <div class="modal-footer border-secondary">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+                
+                <button type="button" class="btn btn-outline-light" id="export-file">Скачать файл</button>
+                
+                
+                
+            </div>
+        </div>
+    </div>
+</div>
+
+<script type="application/json" id="frame-backgrounds-data">["#000000"]</script>
+<script src="vendor/bootstrap.bundle.min.js"></script>
+<script src="ppaaaaa.js"></script>
+<script src="editor.js"></script>
+</body></html>

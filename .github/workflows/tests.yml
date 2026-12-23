@@ -12,8 +12,6 @@ jobs:
     steps:
       - name: Check out code
         uses: actions/checkout@v7
-        with:
-          submodules: recursive
 
       - name: Set up Python
         uses: actions/setup-python@v7
@@ -29,6 +27,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '24'
+
+      - name: Verify pinned component releases
+        run: python scripts/manage_components.py verify
 
       - name: Test components
         run: |

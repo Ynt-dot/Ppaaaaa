@@ -1,0 +1,5 @@
+.panetix-player {max-width: 760px; margin: 0 auto;}
+.panetix-player #frame-display {width:100%; max-height:65vh; object-fit:contain;}
+.panetix-player #frame-display[hidden] {display:none;}
+.panetix-player #frame-counter {white-space:nowrap;}
+.panetix-player #panetix-description {white-space:pre-wrap; overflow-wrap:anywhere;}

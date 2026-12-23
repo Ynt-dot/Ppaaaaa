@@ -1,0 +1,2 @@
+# Preserve exact release content bytes, including text files, across platforms.
+components/** -text
