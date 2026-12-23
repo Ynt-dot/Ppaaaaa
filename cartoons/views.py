@@ -4,7 +4,9 @@ from .models import (
     Favorite, CartoonView, UserBlock, SiteSettings, ContestAppearance,
     BACKGROUND_BLACK, BACKGROUND_WHITE, normalize_frame_backgrounds,
 )
+import gzip
 import json
+import zlib
 import logging
 import re
 import time
@@ -1467,6 +1469,25 @@ def editor(request, pk=None):
         title = request.POST.get('title', '')[:100]
         fps_str = request.POST.get('fps', '10')
         frames_json = request.POST.get('frames')
+        upload = request.FILES.get("frames_file")
+        if upload is not None:
+            limit = getattr(settings, "CARTOON_MAX_BYTES", 100 * 1024 * 1024)
+            if upload.size > limit:
+                return _editor_error(request, cartoon, "Мульт слишком большой", 413)
+            try:
+                if request.POST.get("encoding") == "gzip":
+                    with gzip.GzipFile(fileobj=upload) as stream:
+                        raw = stream.read(limit + 1)
+                else:
+                    raw = upload.read(limit + 1)
+                if len(raw) > limit:
+                    return _editor_error(request, cartoon, "Мульт слишком большой", 413)
+                frames_json = raw.decode("ascii")
+                del raw
+            except (OSError, EOFError, UnicodeError, zlib.error):
+                return _editor_error(request, cartoon, "Повреждены данные кадров")
+            logger.info("Загрузка мульта: %d байт, после распаковки %d",
+                        upload.size, len(frames_json))
         tags_json = request.POST.get('tags', '[]')
         description = request.POST.get('description', '')[:1000]
         # Фоны кадров (JSON-список). Нет поля или мусор - None: у правки
@@ -1557,7 +1578,16 @@ def editor(request, pk=None):
         storage = cartoon.preview.storage
         cartoon.preview.save(f'cartoon_{cartoon.pk or "new"}.gif', gif_content,
                              save=False)
-        cartoon.save()
+        with transaction.atomic():
+            cartoon.save()
+            stored = Cartoon.objects.values_list(
+                "frames_data", "frame_backgrounds", "fps", "title", "description", "tags"
+            ).get(pk=cartoon.pk)
+            if stored != (frames_data, backgrounds, fps, title, description, tags):
+                transaction.set_rollback(True)
+                logger.error("Ошибка проверки сохранения мульта %s", cartoon.pk)
+                return _editor_error(request, cartoon, "Сайт не подтвердил сохранение", 500)
+            del stored
         if old_name and old_name != cartoon.preview.name:
             transaction.on_commit(lambda: storage.delete(old_name), robust=True)
 
@@ -1569,8 +1599,10 @@ def editor(request, pk=None):
                 len(frames_json) / 1024 / 1024)
 
         if _is_background_save(request):
-            return JsonResponse(
-                {'redirect_url': reverse('detail', args=[cartoon.pk])})
+            result = {"redirect_url": reverse("detail", args=[cartoon.pk])}
+            if upload is not None:
+                result["verified_frames"] = len(frames_data)
+            return JsonResponse(result)
         return redirect('detail', pk=cartoon.pk)
 
     # Фоны кадров при открытии редактора: у правки - свои, у

@@ -4,7 +4,7 @@ const vm = require("node:vm");
 const fs = require("node:fs");
 const path = require("node:path");
 const codec = require("../web/ppaaaaa.js");
-const source = fs.readFileSync(path.join(__dirname,"../web/editor.js"),"utf8");
+const source = fs.readFileSync(path.join(__dirname,"../web/drafts.js"),"utf8") + "\n" + fs.readFileSync(path.join(__dirname,"../web/editor.js"),"utf8");
 const standalone = fs.readFileSync(path.join(__dirname,"../web/index.html"),"utf8");
 const imageData = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
 const png = codec.fromDataURL(imageData);
@@ -60,14 +60,13 @@ async function setup({published=false,guest=false}={}) {
         constructor(){this.naturalWidth=1;this.naturalHeight=1;}
         set src(value){this._src=value;queueMicrotask(()=>this.onload?.());}
     }
-    class XHR {
-        constructor(){this.upload={};this.headers={};requests.push(this);}
-        open(method,url){this.method=method;this.url=url;}
-        setRequestHeader(k,v){this.headers[k]=v;}
-        send(data){this.data=data;}
-    }
+    window.publishCartoon = async (form, payload) => {
+        requests.push({form, payload});
+        return {redirect_url:"/cartoon/1/", verified_frames:requests.length-1};
+    };
     const context=vm.createContext({
-        document,window,Image,XMLHttpRequest:XHR,FormData:class{delete(){}},
+        document,window,Image,Blob,crypto:require("node:crypto").webcrypto,
+        location:Object.assign(window.location,{assign(url){this.href=url;}}),
         bootstrap:{Modal:class{show(){modalOpen=true;}hide(){modalOpen=false;}}},
         alert:msg=>alerts.push(msg),confirm:()=>{confirmations++;return answer;},
         console:{log(){}},setInterval:()=>1,clearInterval(){},
@@ -105,6 +104,8 @@ test("standalone editor adds frames, changes backgrounds, exports both extension
         await $("export-file").fire("click");
         assert.equal(downloads.at(-1).name,"Тест"+ext);
         const result=await codec.importFile(downloads.at(-1).blob);
+        assert.equal(result.metadata.format_version,"1.0");
+        assert.equal(result.metadata.editor.version,"1.0.1");
         assert.equal(result.metadata.fps,15);
         assert.deepEqual(result.metadata.tags,["кот","мультик"]);
         assert.deepEqual(result.metadata.frame_backgrounds,["#000000","#ffffff"]);
@@ -138,12 +139,11 @@ test("site editor retains publication flow, including for guests without local f
         $("modal-fps").value="10";
         await $("confirm-save").fire("click");
         assert.equal(requests.length,1);
-        const xhr=requests[0];
-        assert.equal(xhr.method,"POST");
-        assert.equal(xhr.headers["X-CSRFToken"],"dummy");
-        assert.equal(JSON.parse($("frames-input").value).length,1);
+        assert.equal(requests[0].form,$("editor-form"));
+        assert.equal(JSON.parse(await requests[0].payload.text()).length,1);
         assert.deepEqual(JSON.parse($("frame-backgrounds-input").value),["#000000"]);
-        xhr.status=200;xhr.responseText='{"redirect_url":"/cartoon/1/"}';xhr.onload();
+        assert.equal(window.location.href,"");
+        await $("confirm-save").fire("click");
         assert.equal(window.location.href,"/cartoon/1/");
     }
 });

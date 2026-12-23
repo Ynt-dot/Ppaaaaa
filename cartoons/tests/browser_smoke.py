@@ -126,6 +126,15 @@ def run_smoke(channel):
             expect(editor.locator("#saveModal")).to_be_hidden()
         print("PASS: real canvas drawing and both download extensions", flush=True)
 
+        expect(editor.locator("#draft-status")).to_have_text("Сохранено в браузере")
+        restored = ctx.new_page()
+        restored.goto(editor_url)
+        restored.locator("#draft-list .btn-primary").click(timeout=5000)
+        expect(restored.locator(".frame-thumb")).to_have_count(2)
+        expect(restored.locator("#modal-title")).to_have_value("Browser smoke")
+        restored.close()
+        print("PASS: standalone draft recovery", flush=True)
+
         editor.locator("#delete-frame").click()
         expect(editor.locator(".frame-thumb")).to_have_count(1)
         decision["accept"] = False

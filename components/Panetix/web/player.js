@@ -1,7 +1,7 @@
-/* Panetix 1.0.0, shared by standalone and Ppaaaaa. */
+/* Panetix 1.0.1, shared by standalone and Ppaaaaa. */
 (() => {
     "use strict";
-    const VERSION = "1.0.0";
+    const VERSION = "1.0.1";
     document.addEventListener("DOMContentLoaded", () => {
         const image = document.getElementById("frame-display");
         const slider = document.getElementById("frame-slider");

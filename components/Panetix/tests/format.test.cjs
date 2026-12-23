@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const {deflateRawSync} = require("node:zlib");
 const f = require("../web/ppaaaaa.js");
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=","base64");
-const meta = {format_version:"1.0",editor:{name:"Animate FX",version:"1.0.0"},
+const meta = {format_version:"1.0",editor:{name:"Animate FX",version:"1.0.1"},
     title:"Тест",description:"<script>",tags:["кот"],fps:12,width:1,height:1,
     frame_count:2,frame_backgrounds:["#000000","#ffffff"]};
 const input = () => [new Blob([png]),new Blob([png])];
@@ -66,7 +66,7 @@ test("version matrix",()=>{
     for(const m of ["1","1.0.0","01.0","1.-1",null]) assert.throws(()=>f.checkCompatibility(m));
 });
 test("version mismatch rejected before decoding", async()=>{
-    await assert.rejects(f.importFile(new Blob([zip(files({...meta,format_version:"1.1",editor:{name:"Animate FX",version:"1.1.0"}}))])),/1\.1.*1\.0\.0/);
+    await assert.rejects(f.importFile(new Blob([zip(files({...meta,format_version:"1.1",editor:{name:"Animate FX",version:"1.1.0"}}))])),/1\.1.*1\.0\.1/);
 });
 test("metadata bounds",()=>{
     for(const bad of [{fps:0},{fps:31},{fps:1.5},{width:3001},{height:2001},{frame_count:5001},

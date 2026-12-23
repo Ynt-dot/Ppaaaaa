@@ -2,18 +2,18 @@
   "schema": 1,
   "components": {
     "AnimateFX": {
-      "tag": "v1.0.0",
-      "commit": "170e53e52ab1d5ab07e794410653d9fa66dc79b6c89b1189a437492ead56b7dc",
+      "tag": "v1.0.1",
+      "commit": "3271140ed953abc5b922ba77791bdda603b9084c8850cd3bb0e024f7c5443709",
       "repository": "https://github.com/Animatic-Labs/AnimateFX.git",
-      "archive": "https://github.com/Animatic-Labs/AnimateFX/archive/170e53e52ab1d5ab07e794410653d9fa66dc79b6c89b1189a437492ead56b7dc.zip",
-      "tree_sha256": "5c15e17becef7f19799eb03439f1eadf84eefd33a5cbe7e7b91d7944cd6a58e9"
+      "archive": "https://github.com/Animatic-Labs/AnimateFX/archive/3271140ed953abc5b922ba77791bdda603b9084c8850cd3bb0e024f7c5443709.zip",
+      "tree_sha256": "14941ec19b2b902ba036d0917a270306cd764d0dd6071f9e1d472b90bebbf315"
     },
     "Panetix": {
-      "tag": "v1.0.0",
-      "commit": "60cc204b52a295fbf9cb8d5cde44b6b4244e78f465a26f5dda3216692739d726",
+      "tag": "v1.0.1",
+      "commit": "e9240c7757f5fd32cd93d2a72128499dfde01426651dbc38ace07591ba129736",
       "repository": "https://github.com/Animatic-Labs/Panetix.git",
-      "archive": "https://github.com/Animatic-Labs/Panetix/archive/60cc204b52a295fbf9cb8d5cde44b6b4244e78f465a26f5dda3216692739d726.zip",
-      "tree_sha256": "40a9fd52ddcec589f830f3d8f96b657c0137095acae0c474c6e76d50d3b5da2a"
+      "archive": "https://github.com/Animatic-Labs/Panetix/archive/e9240c7757f5fd32cd93d2a72128499dfde01426651dbc38ace07591ba129736.zip",
+      "tree_sha256": "787956e3f1015c3f7f8f43b4e1fb31b2d74510b27f27101951c8509f8d4e3160"
     }
   }
 }

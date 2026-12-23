@@ -185,6 +185,14 @@ function pruneThumbCache() {
 
 // Обновление миниатюры текущего кадра
 function updateCurrentThumbnail() {
+    // Reuse the decoded drawing layer instead of decoding a full PNG per stroke.
+    const src = frames[currentFrameIndex];
+    pruneThumbCache();
+    if (src && !thumbCache.has(src)) {
+        thumbCtx.clearRect(0, 0, THUMB_W, THUMB_H);
+        thumbCtx.drawImage(drawCanvas, 0, 0, THUMB_W, THUMB_H);
+        thumbCache.set(src, thumbCanvas.toDataURL());
+    }
     const thumb = document.querySelector(`.frame-thumb[data-index="${currentFrameIndex}"]`);
     if (thumb) {
         setThumb(thumb, frames[currentFrameIndex]);
@@ -423,6 +431,7 @@ function stopDrawing() {
         drawCtx.closePath();
         drawCtx.globalCompositeOperation = 'source-over';
         saveCurrentFrame();
+        markChanged();
         updateCurrentThumbnail();
         if (lastMouseCoords) {
             drawCursor(lastMouseCoords.x, lastMouseCoords.y);
@@ -457,6 +466,7 @@ addFrameBtn.addEventListener('click', async (e) => {
         return;
     }
     pushState()
+    markChanged();
     saveCurrentFrame();
     drawCtx.clearRect(0, 0, drawCanvas.width, drawCanvas.height);
     const emptyFrame = drawCanvas.toDataURL();
@@ -500,6 +510,7 @@ deleteFrameBtn.addEventListener('click', async () => {
     }
     saveCurrentFrame();
     const oldIdx = currentFrameIndex;
+    markChanged();
     frames.splice(oldIdx, 1);
     frameBgs.splice(oldIdx, 1);
     if (currentFrameIndex >= frames.length) {
@@ -610,6 +621,7 @@ bgToggleBtn.addEventListener('click', async () => {
     pushState();
     const oldBg = currentBg();
     recolorInk(contrastColor(oldBg), oldBg);
+    markChanged();
     frameBgs[currentFrameIndex] = contrastColor(oldBg);
     saveCurrentFrame();
     updateCurrentThumbnail();
@@ -652,27 +664,18 @@ confirmSave?.addEventListener('click', () => {
     document.getElementById('fps-input').value = fps;
     document.getElementById('tags-input').value = JSON.stringify(tags);
     document.getElementById('description-input').value = description;
-    document.getElementById('frames-input').value = JSON.stringify(frames);
     frameBackgroundsInput.value = JSON.stringify(frameBgs);
-    sendCartoon();
+    return sendCartoon();
 });
 
 // ========== Отправка мульта на сервер ==========
 // Фоновым запросом, без ухода со страницы: при любой ошибке (проверка
 // кадров, лимит частоты, таймаут хостинга, обрыв связи) нарисованное
 // остаётся в редакторе, а в окне сохранения - понятное сообщение.
-// XMLHttpRequest, а не fetch - ради процента загрузки длинного мульта.
+// Оболочка сайта предоставляет window.publishCartoon и сообщает прогресс загрузки.
 const saveProgress = document.getElementById('save-progress');
 const saveError = document.getElementById('save-error');
 let saving = false;
-
-function getCsrfToken() {
-    for (const c of document.cookie.split(';')) {
-        const t = c.trim();
-        if (t.startsWith('csrftoken=')) return decodeURIComponent(t.slice('csrftoken='.length));
-    }
-    return '';
-}
 
 function setSaveProgress(text) {
     saveProgress.textContent = text;
@@ -687,60 +690,44 @@ function failSave(text) {
     saveError.classList.remove('d-none');
 }
 
-// Ошибки, на которые сервер не ответил своим JSON (их отдаёт хостинг
-// или Django до нашего кода)
-function saveErrorForStatus(status) {
-    if (status === 413) {
-        return 'Мульт слишком большой для сервера. Попробуйте уменьшить число кадров.';
-    }
-    if (status === 502 || status === 503 || status === 504) {
-        return 'Сервер не успел ответить. Возможно, мульт всё же сохранился - ' +
-            'загляните в свой профиль в новой вкладке, прежде чем отправлять ещё раз. ' +
-            'Эту вкладку с рисунком не закрывайте.';
-    }
-    if (status === 403) {
-        return 'Сервер отклонил сохранение (403). Войдите в аккаунт в новой вкладке ' +
-            'и попробуйте ещё раз - эту вкладку с рисунком не закрывайте.';
-    }
-    return 'Не удалось сохранить мульт (ошибка ' + status + '). Попробуйте ещё раз - рисунок никуда не делся.';
-}
-
-function sendCartoon() {
-    if (saving || fileBusy || !editorForm) return;
+async function sendCartoon() {
+    if (!editorForm || saving || fileBusy) return;
+    drafts.checkpoint(true);
     saving = true;
     confirmSave.disabled = true;
-    saveError.classList.add('d-none');
-
-    const data = new FormData(document.getElementById('editor-form'));
-    // токен из формы мог устареть (вход/выход в другой вкладке) - берём
-    // актуальный из cookie и шлём заголовком
-    data.delete('csrfmiddlewaretoken');
-
-    const xhr = new XMLHttpRequest();
-    xhr.open('POST', window.location.pathname + window.location.search);
-    xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
-    xhr.setRequestHeader('X-CSRFToken', getCsrfToken());
-    xhr.upload.onprogress = (e) => {
-        if (e.lengthComputable) {
-            setSaveProgress('Отправка: ' + Math.round(e.loaded / e.total * 100) + '%');
-        }
+    saveError.classList.add("d-none");
+    const sent = drafts.snapshot();
+    const fail = message => {
+        failSave(message);
+        setSaveProgress(field("draft-status").textContent);
     };
-    xhr.upload.onload = () => setSaveProgress('Сервер обрабатывает мульт…');
-    xhr.onload = () => {
-        let body = null;
-        try { body = JSON.parse(xhr.responseText); } catch (e) { /* не JSON */ }
-        if (xhr.status === 200 && body && body.redirect_url) {
-            formChanged = false;  // сохранено - уходим без предупреждения
-            setSaveProgress('Сохранено!');
-            window.location.href = body.redirect_url;
+    try {
+        setSaveProgress("Подготовка кадров…");
+        let payload = new Blob([JSON.stringify(sent.images)], {type: "application/json"});
+        let encoding = "";
+        if (payload.size > 65536 && typeof CompressionStream === "function") {
+            const stream = payload.stream().pipeThrough(new CompressionStream("gzip"));
+            payload = await new Response(stream).blob();
+            encoding = "gzip";
+        }
+        const result = await window.publishCartoon(editorForm, payload, encoding, setSaveProgress);
+        if (!result?.redirect_url || result.verified_frames !== sent.images.length) {
+            return fail("Сайт не подтвердил сохранение всех кадров.");
+        }
+        if (!drafts.same(sent, drafts.snapshot())) {
+            fail("Мульт сохранён, но появились новые изменения.");
+            drafts.checkpoint();
             return;
         }
-        failSave(body && body.error ? body.error : saveErrorForStatus(xhr.status));
-    };
-    xhr.onerror = () => failSave(
-        'Нет связи с сервером. Проверьте интернет и попробуйте ещё раз - рисунок никуда не делся.');
-    setSaveProgress('Отправка: 0%');
-    xhr.send(data);
+        workspace.inert = true;
+        field("saveModal").inert = true;
+        await drafts.published();
+        formChanged = false;
+        setSaveProgress("Сохранено на сайте");
+        location.assign(result.redirect_url);
+    } catch (error) {
+        fail(error.message || "Не удалось отправить мульт. Попробуйте ещё раз.");
+    }
 }
 
 // ========== Отмена действия ==========
@@ -850,6 +837,7 @@ document.addEventListener('keydown', (e) => {
 function undo() {
     if (undoStack.length === 0) return;
     const state = undoStack.pop(); // восстанавливаем предыдущее состояние
+    markChanged();
     frames = state.frames.slice();
     frameBgs = state.bgs.slice();
     if (currentFrameIndex >= frames.length) currentFrameIndex = frames.length - 1;
@@ -887,6 +875,7 @@ function pasteFrame() {
     pushState();
 
     // Заменяем текущий кадр скопированным (вместе с его фоном)
+    markChanged();
     frames[currentFrameIndex] = copiedFrame.image;
     frameBgs[currentFrameIndex] = copiedFrame.bg;
 
@@ -961,41 +950,11 @@ function markChanged() {
     formChanged = true;
 }
 
-// Отслеживаем изменения в редакторе
-// Рисование (mousedown на canvas)
-drawCanvas.addEventListener('mousedown', markChanged);
-
-// Добавление/удаление кадров
-addFrameBtn.addEventListener('click', markChanged);
-deleteFrameBtn.addEventListener('click', markChanged);
-
-// Предпросмотр
-previewBtn.addEventListener('click', markChanged);
-
-// При изменении инструментов, размера кисти, цвета – тоже помечаем (необязательно)
-pencilTool.addEventListener('click', markChanged);
-eraserTool.addEventListener('click', markChanged);
-sizeBtns.forEach(btn => btn.addEventListener('click', markChanged));
-colorBtns.forEach(btn => btn.addEventListener('click', markChanged));
-bgToggleBtn.addEventListener('click', markChanged);
-
-const originalSaveCurrentFrame = saveCurrentFrame;
-saveCurrentFrame = function() {
-    originalSaveCurrentFrame();
-    markChanged();
-};
-
-// Однако осторожно: saveCurrentFrame вызывается и при сохранении мульта (перед отправкой), но там мы не хотим маркировать, потому что после сохранения предупреждение не нужно.
-// Но это нормально, потому что при отправке формы мы сбросим флаг.
-
-// Отключаем предупреждение при отправке формы
-const editorForm = document.getElementById('editor-form');
-editorForm?.addEventListener('submit', () => {
-    formChanged = false;
-});
-
-// Также при клике на кнопку сохранения (открытие модального окна) не сбрасываем, но при успешном сохранении форма отправится и сбросит.
-// При отмене модального окна предупреждение останется, что правильно.
+const editorForm = document.getElementById("editor-form");
+let drafts;
+for (const id of ["modal-title", "modal-description", "modal-fps", "modal-tags"]) {
+    document.getElementById(id).addEventListener("input", markChanged);
+}
 
 // Предупреждение перед уходом
 window.addEventListener('beforeunload', (e) => {
@@ -1077,6 +1036,7 @@ fileInput?.addEventListener('change',async()=>{
         const {metadata:m,frames:blobs}=await PpaaaaaFormat.importFile(file);
         const next=[];
         for(const blob of blobs) next.push(await PpaaaaaFormat.toDataURL(blob));
+        await drafts.beforeImport();
         resizeCanvases(m.width,m.height);
         frames=next; frameBgs=m.frame_backgrounds.slice(); currentFrameIndex=0;
         history=[]; undoStack=[]; copiedFrame=null; thumbCache.clear();
@@ -1084,6 +1044,7 @@ fileInput?.addEventListener('change',async()=>{
         await loadCurrentFrame(); await drawOnionSkin(); updateFramesUI(); pushState();
         markChanged();
         busy(false,'Файл открыт');
+        drafts.checkpoint();
     }catch(error){busy(false,'Ошибка: '+error.message); alert(error.message);}
 });
 exportBtn?.addEventListener('click',async()=>{
@@ -1108,4 +1069,8 @@ setMetadata({title:typeof currentCartoonTitle==='undefined'?'':currentCartoonTit
     tags:typeof currentCartoonTags==='undefined'?[]:currentCartoonTags,
     description:typeof currentCartoonDescription==='undefined'?'':currentCartoonDescription});
 workspace.inert=true;
-initFrames().then(()=>{initialized=true;workspace.inert=false;}).catch(error=>alert(error.message));
+initFrames().then(() => {
+    initialized = true;
+    drafts = createDrafts();
+    workspace.inert = false;
+}).catch(error => alert(error.message));

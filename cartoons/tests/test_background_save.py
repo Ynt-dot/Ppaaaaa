@@ -1,10 +1,12 @@
 """Фоновое сохранение мульта из редактора (XMLHttpRequest): сервер
 отвечает JSON, чтобы при ошибке нарисованное осталось в редакторе."""
 import base64
+import gzip
 import json
 from tempfile import TemporaryDirectory
 
 from django.contrib.auth.models import User
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.urls import reverse
 
@@ -22,6 +24,29 @@ def form(title='bg', frames=None, **extra):
 
 
 class BackgroundSaveTests(TestCase):
+    def test_compressed_upload_above_form_limit(self):
+        frames = [PNG_FRAME] * 15
+        raw = json.dumps(frames).encode()
+        with TemporaryDirectory() as root, self.settings(
+                MEDIA_ROOT=root, DATA_UPLOAD_MAX_MEMORY_SIZE=1024):
+            self.assertGreater(len(raw), 1024)
+            response = self.client.post(reverse("editor_create"), {
+                "title": "large", "encoding": "gzip",
+                "frames_file": SimpleUploadedFile("frames.bin", gzip.compress(raw)),
+            }, **XHR)
+            self.assertEqual(response.json()["verified_frames"], 15)
+            self.assertEqual(Cartoon.objects.get(title="large").frames_data, frames)
+
+    def test_upload_limits_and_corruption(self):
+        with self.settings(CARTOON_MAX_BYTES=128):
+            for content, status in [(gzip.compress(b"x" * 129), 413), (b"bad", 400)]:
+                response = self.client.post(reverse("editor_create"), {
+                    "title": "broken", "encoding": "gzip",
+                    "frames_file": SimpleUploadedFile("frames.bin", content),
+                }, **XHR)
+                self.assertEqual(response.status_code, status)
+        self.assertFalse(Cartoon.objects.exists())
+
     def test_truncated_png_preserves_preview(self):
         prefix, encoded = PNG_FRAME.split(",")
         broken = prefix + "," + base64.b64encode(

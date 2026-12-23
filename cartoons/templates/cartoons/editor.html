@@ -20,7 +20,6 @@
             <input type="hidden" name="fps" id="fps-input">
             <input type="hidden" name="tags" id="tags-input">
             <input type="hidden" name="description" id="description-input">
-            <input type="hidden" name="frames" id="frames-input">
             <input type="hidden" name="frame_backgrounds" id="frame-backgrounds-input">
             {% if continuation_of %}
             <input type="hidden" name="continuation_of" value="{{ continuation_of }}">
@@ -132,6 +131,14 @@
         <!-- Правая колонка: информация -->
         <div class="col">
             <div class="info-panel">
+                <p id="draft-status" role="status" data-owner="{{ user.pk|default:'guest' }}"
+                   data-project="{{ cartoon.pk|default:'new' }}/{{ continuation_of|default:'0' }}"></p>
+                <dialog id="draft-picker" class="bg-dark text-white rounded border-secondary">
+                    <h5>Восстановить мульт?</h5>
+                    <p>Черновики хранятся в этом браузере.</p>
+                    <div id="draft-list"></div>
+                    <form method="dialog"><button class="btn btn-secondary">Продолжить без восстановления</button></form>
+                </dialog>
                 {% if continuation_of_title %}
                     <p>Вы рисуете продолжение мульта "{{ continuation_of_title }}". Нарисованные кадры добавлены в начало - дорисуйте продолжение и сохраните как новый мульт.</p>
                     <hr>
@@ -229,5 +236,7 @@
 <div class="alert alert-danger">{{ error }}</div>
 {% endif %}
 {% if user.is_authenticated %}<script src="{% static_v 'animatefx/ppaaaaa.js' %}"></script>{% endif %}
+<script src="{% static_v 'cartoons/js/editor-publish.js' %}"></script>
+<script src="{% static_v 'animatefx/drafts.js' %}"></script>
 <script src="{% static_v 'animatefx/editor.js' %}"></script>
 {% endblock %}

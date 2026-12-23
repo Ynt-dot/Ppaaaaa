@@ -17,7 +17,7 @@ from PIL import Image, UnidentifiedImageError
 from .utils import FRAME_PREFIX, MAX_FRAME_SIZE
 
 FORMAT_VERSION = '1.0'
-EDITOR_VERSION = '1.0.0'
+EDITOR_VERSION = "1.0.1"
 MAX_ARCHIVE = 256 * 1024 * 1024
 MAX_FRAME = 32 * 1024 * 1024
 MAX_FRAMES = 5000
