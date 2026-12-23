@@ -1,7 +1,7 @@
-/* Panetix 1.0.3, shared by standalone and Ppaaaaa. */
+/* Panetix 1.0.4, shared by standalone and Ppaaaaa. */
 (() => {
     "use strict";
-    const VERSION = "1.0.3";
+    const VERSION = "1.0.4";
     function createStream(config, count) {
         const cache = new Map();
         const pending = new Map();

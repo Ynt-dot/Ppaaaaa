@@ -12,7 +12,7 @@ import re
 import time
 from collections import Counter
 from .utils import create_gif_from_frames, create_avatar_gif, validate_frames
-from . import ratelimit
+from . import ratelimit, frame_uploads
 from django.contrib.auth.views import PasswordResetView
 from django.contrib.auth import login, update_session_auth_hash
 from django.contrib.auth.forms import PasswordChangeForm
@@ -1537,13 +1537,24 @@ def editor(request, pk=None):
             tags = []
         tags = _clean_tags(tags)
 
-        if not title or not frames_json:
-            return _editor_error(request, cartoon, 'Не хватает данных')
-
-        try:
-            frames_data = json.loads(frames_json)
-        except (json.JSONDecodeError, ValueError):
-            frames_data = None
+        batch = None
+        if not title:
+            return _editor_error(request, cartoon, "Не хватает данных")
+        if "frame_plan" in request.POST:
+            if cartoon and request.POST.get("revision") != cartoon.updated_at.isoformat():
+                return _editor_error(request, cartoon, "Мульт изменился. Откройте свежую версию в другой вкладке.", 409)
+            try:
+                batch, frames_data, size = frame_uploads.assemble(request, cartoon)
+            except ValueError as exc:
+                return _editor_error(request, cartoon, str(exc))
+        else:
+            if not frames_json:
+                return _editor_error(request, cartoon, "Не хватает данных")
+            size = len(frames_json)
+            try:
+                frames_data = json.loads(frames_json)
+            except (json.JSONDecodeError, ValueError):
+                frames_data = None
 
         if isinstance(frames_data, list) and len(frames_data) > 5000:
             return _editor_error(
@@ -1552,7 +1563,7 @@ def editor(request, pk=None):
 
         # Каждый кадр - настоящий PNG не больше холста (см. validate_frames):
         # кадры выводятся на страницы, а сервер их распаковывает.
-        frames_error = validate_frames(frames_data)
+        frames_error = validate_frames(list(dict.fromkeys(frames_data)) if batch else frames_data)
         if frames_error:
             return _editor_error(request, cartoon, frames_error)
 
@@ -1599,15 +1610,26 @@ def editor(request, pk=None):
                 frames_data, fps, max_frames=50, backgrounds=backgrounds)
         old_name = cartoon.preview.name
         storage = cartoon.preview.storage
-        cartoon.preview.save(f'cartoon_{cartoon.pk or "new"}.gif', gif_content,
-                             save=False)
         with transaction.atomic():
+            if batch:
+                locked = frame_uploads.active(request).select_for_update().first()
+                if not locked:
+                    return _editor_error(request, cartoon, "Загрузка завершена или истекла", 409)
+                if pk:
+                    original = Cartoon.objects.select_for_update().filter(pk=pk).first()
+                    if (not original or original.author_id != request.user.pk
+                            or original.used_as_avatar.exists() or original.updated_at != cartoon.updated_at):
+                        return _editor_error(request, cartoon, "Мульт изменился. Проверьте текущую версию.", 409)
+                locked.delete()
+            cartoon.preview.save(f"cartoon_{cartoon.pk or 'new'}.gif", gif_content, save=False)
             cartoon.save()
             saved = Cartoon.objects.get(pk=cartoon.pk)
             stored = (saved.frames_data, saved.frame_backgrounds, saved.fps,
                       saved.title, saved.description, saved.tags)
             if stored != (frames_data, backgrounds, fps, title, description, tags):
                 transaction.set_rollback(True)
+                if cartoon.preview.name and cartoon.preview.name != old_name:
+                    storage.delete(cartoon.preview.name)
                 logger.error("Ошибка проверки сохранения мульта %s", cartoon.pk)
                 return _editor_error(request, cartoon, "Сайт не подтвердил сохранение", 500)
             del stored
@@ -1619,11 +1641,11 @@ def editor(request, pk=None):
             logger.warning(
                 'Медленное сохранение мульта %s: %.1f с, кадров %d, '
                 'тело запроса %.1f МБ', cartoon.pk, elapsed, len(frames_data),
-                len(frames_json) / 1024 / 1024)
+                size / 1024 / 1024)
 
         if _is_background_save(request):
             result = {"redirect_url": reverse("detail", args=[cartoon.pk])}
-            if upload is not None:
+            if upload is not None or batch:
                 result["verified_frames"] = len(frames_data)
             return JsonResponse(result)
         return redirect('detail', pk=cartoon.pk)

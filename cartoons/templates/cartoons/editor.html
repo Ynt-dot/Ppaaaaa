@@ -14,7 +14,7 @@
 <div class="container">
     <div class="row">
         <!-- Скрытая форма для отправки данных -->
-        <form method="post" id="editor-form" class="d-none">
+        <form method="post" id="editor-form" class="d-none" data-upload-url="{% url 'editor_upload' %}"{% if cartoon %} data-revision="{{ cartoon.updated_at.isoformat }}"{% endif %}>
             {% csrf_token %}
             <input type="hidden" name="title" id="title-input">
             <input type="hidden" name="fps" id="fps-input">

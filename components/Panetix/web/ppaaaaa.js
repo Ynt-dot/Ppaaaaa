@@ -1,7 +1,7 @@
 /* Ppaaaaa format codec, shared with Panetix. See FORMAT.md. */
 (function (root) {
     "use strict";
-    const VERSION = "1.0.1";
+    const VERSION = "1.0.2";
     const FORMAT = VERSION.split(".").slice(0, 2).join(".");
     const MiB = 1024 * 1024;
     const LIMITS = Object.freeze({archive: 256 * MiB, total: 256 * MiB,

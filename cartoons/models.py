@@ -104,13 +104,7 @@ class Cartoon(models.Model):
         with transaction.atomic(using=db):
             self.frame_count = len(frames)
             super().save(*args, **kwargs)
-            rows = CartoonFrame.objects.using(db)
-            rows.filter(cartoon_id=self.pk).delete()
-            for start in range(0, len(frames), 4):
-                rows.bulk_create([
-                    CartoonFrame.from_url(self.pk, i, frames[i])
-                    for i in range(start, min(start + 4, len(frames)))
-                ])
+            CartoonFrame.replace(db, self.pk, frames)
         del self._pending_frames
 
 
@@ -124,6 +118,43 @@ class CartoonFrame(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["cartoon", "position"], name="unique_cartoon_frame")
         ]
+
+    @classmethod
+    def replace(cls, db, pk, frames):
+        """Called inside the parent save transaction. Keep matching PNG rows."""
+        rows = cls.objects.using(db).filter(cartoon_id=pk)
+        spare = {}
+        kept, obsolete = set(), set()
+        for row in rows.iterator(chunk_size=8):
+            value = row.data_url()
+            if row.position < len(frames) and frames[row.position] == value:
+                kept.add(row.position)
+            else:
+                obsolete.add(row.pk)
+                if isinstance(value, str):
+                    spare.setdefault(value, []).append(row.pk)
+
+        moves, inserts = {}, []
+        for pos, value in enumerate(frames):
+            if pos in kept:
+                continue
+            candidates = spare.get(value) if isinstance(value, str) else None
+            if candidates:
+                moves[candidates.pop()] = pos
+            else:
+                inserts.append(pos)
+        if moves:
+            # Temporarily move out of the occupied range before a permutation.
+            keys = list(moves)
+            for start in range(0, len(keys), 400):
+                rows.filter(pk__in=keys[start:start+400]).update(position=models.F("position") + 5000)
+        discarded = list(obsolete.difference(moves))
+        for start in range(0, len(discarded), 400):
+            rows.filter(pk__in=discarded[start:start+400]).delete()
+        for row_id, pos in moves.items():
+            rows.filter(pk=row_id).update(position=pos)
+        for start in range(0, len(inserts), 4):
+            rows.bulk_create([cls.from_url(pk, i, frames[i]) for i in inserts[start:start+4]])
 
     @classmethod
     def from_url(cls, pk, position, value):
@@ -470,4 +501,22 @@ class RateLimitEvent(models.Model):
             models.Index(fields=['key', 'created_at'],
                          name='ratelimit_key_time_idx'),
             models.Index(fields=['created_at'], name='ratelimit_time_idx'),
+        ]
+
+
+class FrameUpload(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    owner = models.CharField(max_length=100)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    total_bytes = models.PositiveBigIntegerField(default=0)
+
+
+class UploadedPNG(models.Model):
+    upload = models.ForeignKey(FrameUpload, related_name="parts", on_delete=models.CASCADE)
+    position = models.PositiveIntegerField()
+    png = models.BinaryField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["upload", "position"], name="unique_upload_part")
         ]

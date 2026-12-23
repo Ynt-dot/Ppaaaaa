@@ -65,7 +65,7 @@ async function setup({published=false,guest=false}={}) {
         return {redirect_url:"/cartoon/1/", verified_frames:requests.length-1};
     };
     const context=vm.createContext({
-        document,window,Image,Blob,crypto:require("node:crypto").webcrypto,
+        document,window,Image,Blob,atob,setTimeout,crypto:require("node:crypto").webcrypto,
         location:Object.assign(window.location,{assign(url){this.href=url;}}),
         bootstrap:{Modal:class{show(){modalOpen=true;}hide(){modalOpen=false;}}},
         alert:msg=>alerts.push(msg),confirm:()=>{confirmations++;return answer;},
@@ -81,7 +81,7 @@ async function setup({published=false,guest=false}={}) {
     assert.equal(workspace.inert,false,"editor initialized");
     const open=async file=>{$("cartoon-file").files=[file];await $("cartoon-file").fire("change");};
     const state=()=>JSON.parse(vm.runInContext("JSON.stringify({frames,frameBgs,currentFrameIndex})",context));
-    return {$,window,open,state,alerts,downloads,requests,setConfirm:v=>{answer=v;},
+    return {context,$,window,open,state,alerts,downloads,requests,setConfirm:v=>{answer=v;},
         confirmations:()=>confirmations,modalOpen:()=>modalOpen};
 }
 
@@ -105,7 +105,7 @@ test("standalone editor adds frames, changes backgrounds, exports both extension
         assert.equal(downloads.at(-1).name,"Тест"+ext);
         const result=await codec.importFile(downloads.at(-1).blob);
         assert.equal(result.metadata.format_version,"1.0");
-        assert.equal(result.metadata.editor.version,"1.0.1");
+        assert.equal(result.metadata.editor.version,"1.0.2");
         assert.equal(result.metadata.fps,15);
         assert.deepEqual(result.metadata.tags,["кот","мультик"]);
         assert.deepEqual(result.metadata.frame_backgrounds,["#000000","#ffffff"]);
@@ -146,4 +146,29 @@ test("site editor retains publication flow, including for guests without local f
         await $("confirm-save").fire("click");
         assert.equal(window.location.href,"/cartoon/1/");
     }
+});
+
+test("binary publication reuses reordered originals and retries only a failed PNG", async () => {
+    const {context} = await setup({published:true,guest:true});
+    context.framesData = ["old-a", "old-b"];
+    const form = {dataset:{revision:"v1"}};
+    const a = "data:image/png;base64,AQ==", b = "data:image/png;base64,Ag==";
+    const calls = [];
+    const transport = {
+        begin: async () => ({batch:"batch"}),
+        async part(form, batch, part, png, progress) {
+            assert.equal(batch,"batch");
+            assert.equal(png.type,"image/png");
+            calls.push([part,...new Uint8Array(await png.arrayBuffer())]);
+            if (calls.length === 2) throw Object.assign(new Error("offline"),{retryable:true});
+            progress(100);
+            return {part};
+        },
+        finish: async (form, batch, refs) => Array.from(refs)
+    };
+    const plan = await context.publishFrames(form, ["old-b",a,"old-a",b,a], transport, ()=>{});
+    assert.deepEqual(plan, [1,-1,0,-2,-1]);
+    assert.deepEqual(calls, [[0,1],[1,2],[1,2]]);
+    assert.deepEqual(await context.publishFrames(form, ["old-a"], transport, ()=>{}), [0]);
+    assert.equal(calls.length, 3);
 });

@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views
+from . import views, frame_uploads
 from django.conf import settings
 from django.conf.urls import include
 
@@ -16,6 +16,7 @@ urlpatterns = [
     path('search/set-tag-mode/', views.set_search_tag_mode,
          name='set_search_tag_mode'),
     path('panetix/', views.panetix, name='panetix'),
+    path("editor/upload/", frame_uploads.stage, name="editor_upload"),
     path('new/', views.editor, name='editor_create'),
     path('edit/<int:pk>/', views.editor, name='editor_edit'),
     path("cartoon/<int:pk>/frames/", views.cartoon_frame, name="cartoon_frame"),

@@ -121,7 +121,9 @@ function loadImage(src) {
 }
 
 // Сохранить текущее состояние drawCanvas в frames
-function saveCurrentFrame() {
+function saveCurrentFrame(changed = false) {
+    // Switching or saving untouched frames must preserve the original PNG bytes.
+    if (!changed && !drawing) return;
     if (currentFrameIndex >= 0 && currentFrameIndex < frames.length) {
         frames[currentFrameIndex] = drawCanvas.toDataURL();
     }
@@ -430,7 +432,7 @@ function stopDrawing() {
         drawing = false;
         drawCtx.closePath();
         drawCtx.globalCompositeOperation = 'source-over';
-        saveCurrentFrame();
+        saveCurrentFrame(true);
         markChanged();
         updateCurrentThumbnail();
         if (lastMouseCoords) {
@@ -623,7 +625,7 @@ bgToggleBtn.addEventListener('click', async () => {
     recolorInk(contrastColor(oldBg), oldBg);
     markChanged();
     frameBgs[currentFrameIndex] = contrastColor(oldBg);
-    saveCurrentFrame();
+    saveCurrentFrame(true);
     updateCurrentThumbnail();
     await drawOnionSkin();
 });
@@ -690,6 +692,56 @@ function failSave(text) {
     saveError.classList.remove('d-none');
 }
 
+// A nonnegative reference selects a saved frame. -1, -2, ... select new PNGs.
+function publicationPlan(images, original) {
+    const known = new Map(original.map((src, index) => [src, index]));
+    const uploads = [];
+    const refs = images.map(src => {
+        if (!known.has(src)) known.set(src, -uploads.push(src));
+        return known.get(src);
+    });
+    return {refs, uploads};
+}
+
+async function publishFrames(form, images, transport, progress) {
+    const original = form.dataset.revision && typeof framesData !== "undefined" ? framesData : [];
+    const {refs, uploads} = publicationPlan(images, original);
+    const {batch} = await transport.begin(form);
+    if (!batch) throw new Error("Сайт не подтвердил начало загрузки.");
+    for (let i = 0; i < uploads.length; i++) {
+        const src = uploads[i];
+        if (!src.startsWith("data:image/png;base64,")) throw new Error("Некорректный кадр");
+        const bytes = Uint8Array.from(atob(src.slice(22)), c => c.charCodeAt(0));
+        const png = new Blob([bytes], {type:"image/png"});
+        const label = "Отправка PNG " + (i+1) + " из " + uploads.length;
+        for (let attempt = 1; ; attempt++) {
+            try {
+                progress(label);
+                const reply = await transport.part(form, batch, i, png,
+                    percent => progress(label + " · " + percent + "%"));
+                if (reply?.part !== i) throw new Error("Сайт не подтвердил приём кадра.");
+                break;
+            } catch (error) {
+                if (!error.retryable || attempt >= 3) throw error;
+                progress(label + " · повтор " + attempt);
+                await new Promise(resolve => setTimeout(resolve, 500 * attempt));
+            }
+        }
+    }
+    progress("Сайт проверяет мульт…");
+    return transport.finish(form, batch, refs);
+}
+
+async function publishLegacy(sent) {
+    let payload = new Blob([JSON.stringify(sent.images)], {type:"application/json"});
+    let encoding = "";
+    if (payload.size > 65536 && typeof CompressionStream === "function") {
+        payload = await new Response(payload.stream().pipeThrough(new CompressionStream("gzip"))).blob();
+        encoding = "gzip";
+    }
+    return window.publishCartoon(editorForm, payload, encoding, setSaveProgress);
+}
+
 async function sendCartoon() {
     if (!editorForm || saving || fileBusy) return;
     drafts.checkpoint(true);
@@ -703,14 +755,9 @@ async function sendCartoon() {
     };
     try {
         setSaveProgress("Подготовка кадров…");
-        let payload = new Blob([JSON.stringify(sent.images)], {type: "application/json"});
-        let encoding = "";
-        if (payload.size > 65536 && typeof CompressionStream === "function") {
-            const stream = payload.stream().pipeThrough(new CompressionStream("gzip"));
-            payload = await new Response(stream).blob();
-            encoding = "gzip";
-        }
-        const result = await window.publishCartoon(editorForm, payload, encoding, setSaveProgress);
+        const result = window.frameTransport && editorForm.dataset.uploadUrl
+            ? await publishFrames(editorForm, sent.images, window.frameTransport, setSaveProgress)
+            : await publishLegacy(sent);
         if (!result?.redirect_url || result.verified_frames !== sent.images.length) {
             return fail("Сайт не подтвердил сохранение всех кадров.");
         }
