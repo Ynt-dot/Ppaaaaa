@@ -1,6 +1,6 @@
 from django.shortcuts import render, get_object_or_404, redirect
 from .models import (
-    Cartoon, CartoonLike, Comment, CommentLike, UserPreference, UserNote,
+    Cartoon, CartoonFrame, CartoonLike, Comment, CommentLike, UserPreference, UserNote,
     Favorite, CartoonView, UserBlock, SiteSettings, ContestAppearance,
     BACKGROUND_BLACK, BACKGROUND_WHITE, normalize_frame_backgrounds,
 )
@@ -137,8 +137,7 @@ def _avatar_link_url(user):
 
 
 def _frames_count(cartoon):
-    fd = cartoon.frames_data
-    return len(fd) if isinstance(fd, list) else 0
+    return cartoon.frame_count
 
 
 def _build_avatar_gif(cartoon, body):
@@ -455,23 +454,27 @@ def _get_comment_sort(request):
 
 
 @require_GET
-def frame_batch(request, pk):
-    cartoon = get_object_or_404(
-        Cartoon.objects.only("frames_data", "frame_backgrounds", "updated_at"), pk=pk)
+def cartoon_frame(request, pk):
     try:
-        start = int(request.GET.get("start", "0"))
+        index = int(request.GET.get("index", ""))
     except ValueError:
         raise Http404
-    if not 0 <= start < _frames_count(cartoon):
+    if not 0 <= index < 5000:
         raise Http404
-    if request.GET.get("version") != cartoon.updated_at.isoformat():
+    frame = get_object_or_404(
+        CartoonFrame.objects.select_related("cartoon").only(
+            "png", "cartoon__updated_at", "cartoon__frame_backgrounds"
+        ), cartoon_id=pk, position=index)
+    if request.GET.get("version") != frame.cartoon.updated_at.isoformat():
         return HttpResponse(status=409)
-    end = start + 24
-    response = JsonResponse({
-        "frames": cartoon.frames_data[start:end],
-        "colors": cartoon.frame_backgrounds_full()[start:end],
-    })
-    response["Cache-Control"] = "no-store"
+    if not frame.png.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise Http404
+    colors = frame.cartoon.frame_backgrounds
+    black = isinstance(colors, list) and index < len(colors) and colors[index] == BACKGROUND_BLACK
+    response = HttpResponse(frame.png, content_type="image/png")
+    response["X-Frame-Background"] = BACKGROUND_BLACK if black else BACKGROUND_WHITE
+    response["Cache-Control"] = "private, max-age=300"
+    response["X-Content-Type-Options"] = "nosniff"
     return response
 
 
@@ -578,7 +581,7 @@ def detail(request, pk):
         'continuation_original': cartoon.continuation_of,
         'has_continuations': has_continuations,
     }
-    if cartoon.frames_data:
+    if cartoon.frame_count:
         context["frame_count"] = _frames_count(cartoon)
         context["frame_version"] = cartoon.updated_at.isoformat()
         context['can_download_cartoon'] = (
@@ -1478,7 +1481,7 @@ def editor(request, pk=None):
                 pk=int(request.GET.get('continue', 0)))
         except (Cartoon.DoesNotExist, ValueError, TypeError):
             continuation_source = None
-        if continuation_source and not continuation_source.frames_data:
+        if continuation_source and not continuation_source.frame_count:
             continuation_source = None
 
     if request.method == 'POST':
@@ -1600,9 +1603,9 @@ def editor(request, pk=None):
                              save=False)
         with transaction.atomic():
             cartoon.save()
-            stored = Cartoon.objects.values_list(
-                "frames_data", "frame_backgrounds", "fps", "title", "description", "tags"
-            ).get(pk=cartoon.pk)
+            saved = Cartoon.objects.get(pk=cartoon.pk)
+            stored = (saved.frames_data, saved.frame_backgrounds, saved.fps,
+                      saved.title, saved.description, saved.tags)
             if stored != (frames_data, backgrounds, fps, title, description, tags):
                 transaction.set_rollback(True)
                 logger.error("Ошибка проверки сохранения мульта %s", cartoon.pk)
@@ -1628,7 +1631,7 @@ def editor(request, pk=None):
     # Фоны кадров при открытии редактора: у правки - свои, у
     # продолжения - как у оригинала (его кадры нарисованы под те фоны),
     # у нового мульта единственный пустой кадр - чёрный.
-    if cartoon and cartoon.frames_data:
+    if cartoon and cartoon.frame_count:
         frame_backgrounds = cartoon.frame_backgrounds_full()
     elif continuation_source:
         frame_backgrounds = continuation_source.frame_backgrounds_full()
@@ -1645,7 +1648,7 @@ def editor(request, pk=None):
         'frame_backgrounds': frame_backgrounds,
         'initial_ink': initial_ink,
     }
-    if cartoon and cartoon.frames_data:
+    if cartoon and cartoon.frame_count:
         context['frames'] = cartoon.frames_data
     elif continuation_source:
         context['frames'] = continuation_source.frames_data
@@ -2115,7 +2118,7 @@ def get_avatar_cartoons(request):
 
     qs = Cartoon.objects.filter(
         author=request.user).only(
-        'id', 'title', 'preview', 'frames_data')
+        'id', 'title', 'preview', 'frame_count')
 
     eligible = [
         {'id': c.id, 'title': c.title,

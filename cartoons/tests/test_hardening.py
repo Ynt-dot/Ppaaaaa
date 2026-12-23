@@ -37,10 +37,10 @@ class FramesXssTests(TestCase):
             reverse('detail', args=[self.cartoon.pk])).content.decode()
         self.assertNotIn('<script>window.__pwned', html)
         self.assertNotIn("window.__pwned", html)
-        response = self.client.get(reverse("frame_batch", args=[self.cartoon.pk]),
-                                   {"version": self.cartoon.updated_at.isoformat()})
-        self.assertEqual(response["Content-Type"], "application/json")
-        self.assertEqual(response.json()["frames"][1], XSS)
+        response = self.client.get(reverse("cartoon_frame", args=[self.cartoon.pk]),
+                                   {"version": self.cartoon.updated_at.isoformat(), "index": 1})
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(self.cartoon.frames_data[1], XSS)
 
     def test_continue_editor_escapes_frames(self):
         html = self.client.get(

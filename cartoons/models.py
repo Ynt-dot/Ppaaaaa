@@ -1,4 +1,6 @@
-from django.db import models
+from django.db import models, router, transaction
+import base64
+import binascii
 from django.contrib.auth.models import User
 from django.core.serializers.json import DjangoJSONEncoder
 import uuid
@@ -40,8 +42,7 @@ class Cartoon(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     preview = models.ImageField(upload_to='cartoons/gifs/')
-    # сюда сохраним GIF
-    frames_data = models.JSONField(default=dict, blank=True)
+    frame_count = models.PositiveIntegerField(default=0, editable=False)
     # метаданные кадров
     fps = models.PositiveSmallIntegerField(default=12)
     description = models.TextField(
@@ -74,9 +75,75 @@ class Cartoon(models.Model):
         return self.title
 
     def frame_backgrounds_full(self):
-        """Фоны всех кадров, по одному на каждый кадр frames_data."""
-        frames = self.frames_data if isinstance(self.frames_data, list) else []
-        return normalize_frame_backgrounds(self.frame_backgrounds, len(frames))
+        count = len(self._pending_frames) if hasattr(self, "_pending_frames") else self.frame_count
+        return normalize_frame_backgrounds(self.frame_backgrounds, count)
+
+    @property
+    def frames_data(self):
+        """Полная последовательность для редактора и экспорта."""
+        if hasattr(self, "_pending_frames"):
+            return self._pending_frames
+        if not self.pk or not self.frame_count:
+            return []
+        return [row.data_url() for row in self.frame_rows.order_by("position").iterator(chunk_size=8)]
+
+    @frames_data.setter
+    def frames_data(self, value):
+        self._pending_frames = value
+
+    def save(self, *args, **kwargs):
+        fields = kwargs.get("update_fields")
+        if not hasattr(self, "_pending_frames") or (fields is not None and "frames_data" not in fields):
+            return super().save(*args, **kwargs)
+        frames = self._pending_frames
+        if not isinstance(frames, list):
+            raise ValueError("Expected a list of frames")
+        db = kwargs.get("using") or router.db_for_write(type(self), instance=self)
+        if fields is not None:
+            kwargs["update_fields"] = (set(fields) - {"frames_data"}) | {"frame_count", "updated_at"}
+        with transaction.atomic(using=db):
+            self.frame_count = len(frames)
+            super().save(*args, **kwargs)
+            rows = CartoonFrame.objects.using(db)
+            rows.filter(cartoon_id=self.pk).delete()
+            for start in range(0, len(frames), 4):
+                rows.bulk_create([
+                    CartoonFrame.from_url(self.pk, i, frames[i])
+                    for i in range(start, min(start + 4, len(frames)))
+                ])
+        del self._pending_frames
+
+
+class CartoonFrame(models.Model):
+    cartoon = models.ForeignKey(Cartoon, related_name="frame_rows", on_delete=models.CASCADE)
+    position = models.PositiveIntegerField()
+    png = models.BinaryField()
+    legacy = models.JSONField(null=True, editable=False)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["cartoon", "position"], name="unique_cartoon_frame")
+        ]
+
+    @classmethod
+    def from_url(cls, pk, position, value):
+        row = cls(cartoon_id=pk, position=position)
+        prefix = "data:image/png;base64,"
+        if isinstance(value, str) and value.startswith(prefix):
+            try:
+                row.png = base64.b64decode(value[len(prefix):], validate=True)
+                if row.data_url() == value and row.png:
+                    return row
+            except (ValueError, binascii.Error):
+                pass
+        row.png = b""
+        row.legacy = value
+        return row
+
+    def data_url(self):
+        if not self.png:
+            return self.legacy
+        return "data:image/png;base64," + base64.b64encode(self.png).decode("ascii")
 
 
 class EmailVerificationToken(models.Model):

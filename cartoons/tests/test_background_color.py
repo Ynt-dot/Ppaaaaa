@@ -154,9 +154,10 @@ class PlayerBackgroundTests(TestCase):
         cartoon = Cartoon.objects.create(
             title='mixed', frames_data=[FRAME, FRAME],
             frame_backgrounds=[BLACK, WHITE])
-        resp = self.client.get(reverse("frame_batch", args=[cartoon.pk]),
-                               {"version": cartoon.updated_at.isoformat()})
-        self.assertEqual(resp.json()["colors"], [BLACK, WHITE])
+        for i, color in enumerate([BLACK, WHITE]):
+            resp = self.client.get(reverse("cartoon_frame", args=[cartoon.pk]),
+                                   {"version": cartoon.updated_at.isoformat(), "index": i})
+            self.assertEqual(resp["X-Frame-Background"], color)
 
 
 class ShrinkFrameTests(TestCase):

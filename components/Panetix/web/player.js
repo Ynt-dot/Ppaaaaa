@@ -1,73 +1,72 @@
-/* Panetix 1.0.2, shared by standalone and Ppaaaaa. */
+/* Panetix 1.0.3, shared by standalone and Ppaaaaa. */
 (() => {
     "use strict";
-    const VERSION = "1.0.2";
+    const VERSION = "1.0.3";
     function createStream(config, count) {
-        const size = 24;
         const cache = new Map();
         const pending = new Map();
-        let prefetched = null;
+        const fps = Number(config.fps) || 12;
+        const maxBytes = 32 * 1024 * 1024;
+        let bytes = 0, latency = 120;
 
-        function batch(start) {
-            if (cache.has(start)) return Promise.resolve(cache.get(start));
-            if (pending.has(start)) return pending.get(start).promise;
+        function read(index) {
+            if (cache.has(index)) {
+                const frame = cache.get(index);
+                cache.delete(index);
+                cache.set(index, frame);
+                return Promise.resolve(frame);
+            }
+            if (pending.has(index)) return pending.get(index).promise;
             const url = new URL(config.url, location.href);
             if (url.origin !== location.origin) throw new Error("Invalid origin");
-            url.searchParams.set("start", start);
+            url.searchParams.set("index", index);
             url.searchParams.set("version", config.version);
             const controller = new AbortController();
             const timeout = setTimeout(() => controller.abort(), 20000);
+            const started = Date.now();
             const promise = fetch(url, {signal:controller.signal, mode:"same-origin"})
-                .then(response => {
+                .then(async response => {
                     if (!response.ok) throw new Error(String(response.status));
-                    return response.json();
-                })
-                .then(data => {
-                    if (controller.signal.aborted || !Array.isArray(data.frames) || !Array.isArray(data.colors) ||
-                        data.frames.length !== Math.min(size, count-start))
-                        throw new Error("Invalid batch");
-                    cache.set(start, data);
-                    if (cache.size > 3) cache.delete(cache.keys().next().value);
-                    return data;
+                    const blob = await response.blob();
+                    if (controller.signal.aborted || blob.type !== "image/png" || !blob.size)
+                        throw new Error("Invalid frame");
+                    const color = response.headers.get("X-Frame-Background");
+                    const frame = [blob, color === "#000000" ? color : "#ffffff"];
+                    latency = 0.75 * latency + 0.25 * (Date.now() - started);
+                    cache.set(index, frame);
+                    bytes += blob.size;
+                    while (cache.size > 1 && (cache.size > 48 || bytes > maxBytes)) {
+                        const oldest = cache.keys().next().value;
+                        bytes -= cache.get(oldest)[0].size;
+                        cache.delete(oldest);
+                    }
+                    return frame;
                 })
                 .finally(() => {
                     clearTimeout(timeout);
-                    if (pending.get(start)?.controller === controller) pending.delete(start);
+                    if (pending.get(index)?.controller === controller) pending.delete(index);
                 });
-            pending.set(start, {controller, promise});
+            pending.set(index, {controller, promise});
             return promise;
         }
 
-        function cancelExcept(start) {
-            prefetched = null;
+        function cancelExcept(index) {
             for (const [key, request] of pending) {
-                if (key !== start) {
+                if (key !== index) {
                     request.controller.abort();
                     pending.delete(key);
                 }
             }
         }
 
-        return {
-            cancelExcept,
-            async read(index) {
-                const start = index - index % size;
-                const data = await batch(start);
-                const src = data.frames[index-start];
-                if (typeof src !== "string" || !src.startsWith("data:image/png;base64,"))
-                    throw new Error("Invalid frame");
-                return [src, data.colors[index-start]];
-            },
-            seek(index) { cancelExcept(index - index % size); },
-            prefetch(index) {
-                const start = index - index % size;
-                const next = start + size < count ? start + size : 0;
-                if (next !== prefetched && (index - start >= 4 || count - index <= 4)) {
-                    prefetched = next;
-                    batch(next).catch(() => {});
-                }
+        function prefetch(index) {
+            const ahead = Math.min(count-1, 24, Math.max(2, Math.ceil(2 * fps * latency / 1000)));
+            for (let offset = 1; offset <= ahead && pending.size < 3; offset++) {
+                const next = (index + offset) % count;
+                if (!cache.has(next) && !pending.has(next)) read(next).catch(() => {});
             }
-        };
+        }
+        return {read, prefetch, cancelExcept};
     }
 
     document.addEventListener("DOMContentLoaded", () => {
@@ -83,6 +82,7 @@
         let frames = [], backgrounds = [], fps = 12, current = 0, interval = null, urls = [];
         const stage = document.querySelector?.(".panetix-stage");
         const wheel = stage?.querySelector(".panetix-wheel");
+        let visibleUrl = null;
         let count = 0, stream = null, generation = 0, loading = false;
         let seeking = false, seekTimer, failed = false, importing = false;
 
@@ -98,9 +98,17 @@
             const timer = wheel && setTimeout(() => {
                 if (id === generation) busy();
             }, 100);
+            let nextUrl = null;
             try {
                 let src = frames[index], color = backgrounds[index];
-                if (stream) [src, color] = await stream.read(index);
+                if (stream) {
+                    const [blob, background] = await stream.read(index);
+                    if (id !== generation) return;
+                    if (interval !== null) stream.prefetch(index);
+                    nextUrl = URL.createObjectURL(blob);
+                    src = nextUrl;
+                    color = background;
+                }
                 if (id !== generation) return;
                 if (typeof Image !== "undefined" && Image.prototype.decode) {
                     const frame = new Image();
@@ -113,7 +121,9 @@
                 image.style.backgroundColor = color || "#ffffff";
                 slider.value = index;
                 counter.textContent = (index+1) + " / " + count;
-                if (interval !== null) stream?.prefetch(index);
+                if (visibleUrl) URL.revokeObjectURL(visibleUrl);
+                visibleUrl = nextUrl;
+                nextUrl = null;
             } catch (error) {
                 if (id !== generation) return;
                 pause();
@@ -121,6 +131,7 @@
                 counter.textContent = error.message === "409" ? "Мульт изменился. Обновите страницу." : "Ошибка загрузки";
                 button.textContent = "Повторить";
             } finally {
+                if (nextUrl) URL.revokeObjectURL(nextUrl);
                 if (timer) clearTimeout(timer);
                 if (id === generation) {
                     loading = false;
@@ -139,12 +150,15 @@
             interval = setInterval(() => {
                 if (!loading && count > 1) show((current+1)%count);
             }, 1000/fps);
+            if (!loading && !failed && stream && visibleUrl) stream.prefetch(current);
             if (failed) {
                 failed = false;
                 show(current);
             }
         }
         function release() {
+            if (visibleUrl) URL.revokeObjectURL(visibleUrl);
+            visibleUrl = null;
             for (const url of urls) URL.revokeObjectURL(url);
             urls = [];
         }
@@ -159,7 +173,7 @@
             pause();
             failed = false;
             const index = Number(slider.value);
-            stream?.seek(index);
+            stream?.cancelExcept(index);
             if (wheel) {
                 seeking = true;
                 busy();

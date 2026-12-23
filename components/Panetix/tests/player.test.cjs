@@ -104,7 +104,7 @@ test("published site cartoons play without a local file input or codec interacti
     assert.equal(timers.size,0);
 });
 
-test("stream cancels stale seeks, retries failures and caches the last batch", async () => {
+test("stream cancels stale seeks, retries failures and prefetches individual PNGs", async () => {
     const wheel = {};
     const requests = [];
     const network = {
@@ -115,26 +115,31 @@ test("stream cancels stale seeks, retries failures and caches the last batch", a
     };
     const {$, tick} = await setup({}, network);
     const slider = $("frame-slider");
-    assert.equal(requests[0].url.search, "?start=0&version=v1");
+    assert.equal(requests[0].url.search, "?index=0&version=v1");
     assert.equal(wheel.hidden, false);
     slider.value = 49;
     const seek = slider.fire("input");
     assert.equal(requests[0].signal.aborted, true);
-    assert.equal(requests[1].url.searchParams.get("start"), "48");
+    assert.equal(requests[1].url.searchParams.get("index"), "49");
     requests[0].resolve({ok:false, status:409});
     requests[1].resolve({ok:false, status:503});
     await seek;
     assert.equal($("play-pause-btn").textContent, "Повторить");
     await $("play-pause-btn").fire("click");
-    requests[2].resolve({ok:true, json:()=>({
-        frames:Array(4).fill("data:image/png;base64,AA=="), colors:Array(4).fill("#000000")
-    })});
+    const pngResponse = {
+        ok:true, headers:{get:()=>"#000000"},
+        blob:async()=>new Blob([png], {type:"image/png"})
+    };
+    requests[2].resolve(pngResponse);
     await new Promise(setImmediate);
     assert.equal($("frame-counter").textContent, "50 / 52");
+    assert.equal(requests[3].url.searchParams.get("index"), "50");
+    assert.equal($("frame-display").style.backgroundColor, "#000000");
     tick();
+    assert.equal($("frame-counter").textContent, "50 / 52");
+    requests[3].resolve(pngResponse);
     await new Promise(setImmediate);
     assert.equal($("frame-counter").textContent, "51 / 52");
-    assert.equal(requests.length, 4);
-    assert.equal(requests[3].url.searchParams.get("start"), "0");
-    requests[3].resolve({ok:false, status:503});
+    await $("play-pause-btn").fire("click");
+    for (const request of requests.slice(4)) request.resolve(pngResponse);
 });

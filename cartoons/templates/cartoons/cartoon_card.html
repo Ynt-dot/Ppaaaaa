@@ -64,7 +64,7 @@
                 </p>
                 {% endif %}
                 <div class="card-stats d-flex gap-1 text-muted flex-wrap" style="font-size:0.78rem">
-                    <span title="Кадры"><i class="bi bi-film"></i> {{ cartoon.frames_data|length }}</span>
+                    <span title="Кадры"><i class="bi bi-film"></i> {{ cartoon.frame_count }}</span>
                     <span title="Лайки">{% include 'cartoons/_season_like.html' %} {{ cartoon.likes.count }}</span>
                     <span title="Комментарии"><i class="bi bi-chat-fill"></i> {{ cartoon.comments.count }}</span>
                     {% if cartoon.new_comments_count %}<span title="Новые комментарии" class="badge-slime"><i class="bi bi-chat-fill"></i> {{ cartoon.new_comments_count }}</span>{% endif %}

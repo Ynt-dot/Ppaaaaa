@@ -28,7 +28,7 @@
 
         {% if frame_count %}
         <div class="card shadow mb-3">
-            <div class="panetix-stage" data-url="{% url 'frame_batch' cartoon.pk %}" data-count="{{ frame_count }}" data-version="{{ frame_version }}" data-fps="{{ cartoon.fps }}">
+            <div class="panetix-stage" data-url="{% url 'cartoon_frame' cartoon.pk %}" data-count="{{ frame_count }}" data-version="{{ frame_version }}" data-fps="{{ cartoon.fps }}">
                 <img id="frame-display" hidden alt="Кадр" class="card-img-top frame-display-img">
                 <span class="panetix-wheel" role="status" aria-label="Загрузка"></span>
             </div>

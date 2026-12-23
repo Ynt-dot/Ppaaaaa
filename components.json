@@ -9,11 +9,11 @@
       "tree_sha256": "14941ec19b2b902ba036d0917a270306cd764d0dd6071f9e1d472b90bebbf315"
     },
     "Panetix": {
-      "tag": "v1.0.2",
-      "commit": "9334fb880dfed58022bb2f49e9e1221c3aedae1c6ce29f35b35886405b635ae1",
+      "tag": "v1.0.3",
+      "commit": "606b21a3ba2cae424da5da46aa84eb551ddc82bb4738df0ce6b0e73a2fc34106",
       "repository": "https://github.com/Animatic-Labs/Panetix.git",
-      "archive": "https://github.com/Animatic-Labs/Panetix/archive/9334fb880dfed58022bb2f49e9e1221c3aedae1c6ce29f35b35886405b635ae1.zip",
-      "tree_sha256": "15a531e1dbdf813679047f7dcaaa94f979a0101872c6b4f75990de1374426236"
+      "archive": "https://github.com/Animatic-Labs/Panetix/archive/606b21a3ba2cae424da5da46aa84eb551ddc82bb4738df0ce6b0e73a2fc34106.zip",
+      "tree_sha256": "01f652298587a478e2678002b965dfcaa875b5f820e701d60606fbec7a81ebfb"
     }
   }
 }
