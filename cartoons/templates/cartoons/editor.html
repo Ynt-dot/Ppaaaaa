@@ -162,6 +162,10 @@
 
                 <label for="modal-description" class="form-label text-white-50 mt-2">Описание</label>
                 <textarea class="form-control bg-dark text-white border-secondary" id="modal-description" rows="3" maxlength="1000" placeholder="Краткое описание мульта"></textarea>
+
+                <!-- Фоновое сохранение (editor.js, sendCartoon): ход загрузки и ошибки -->
+                <div id="save-progress" class="text-white-50 small mt-3 d-none" role="status"></div>
+                <div id="save-error" class="alert alert-danger mt-3 mb-0 d-none" role="alert"></div>
             </div>
             <div class="modal-footer border-secondary">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
@@ -175,9 +179,11 @@
 {% block extra_scripts %}
 {# фоны кадров (#000000 / #ffffff) параллельно framesData; у нового мульта - один чёрный #}
 {{ frame_backgrounds|json_script:"frame-backgrounds-data" }}
-{% if frames_json %}
+{% if frames %}
+{# кадры - только через json_script: он экранирует </script> внутри данных #}
+{{ frames|json_script:"frames-data" }}
 <script>
-    var framesData = {{ frames_json|safe }};
+    var framesData = JSON.parse(document.getElementById('frames-data').textContent);
     var currentFps = {{ cartoon.fps|default:10 }};
 </script>
 {% endif %}

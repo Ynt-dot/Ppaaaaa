@@ -4,6 +4,7 @@ from django import forms
 from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
+from . import ratelimit
 
 logger = logging.getLogger(__name__)
 
@@ -41,16 +42,28 @@ trol'}))
         if User.objects.filter(email=email).exists():
             raise ValidationError('Пользователь с таким email уже существует.')
 
-        # Проверка через API
+        if self.request is not None:
+            limited = ratelimit.hit(self.request, "register")
+            if limited:
+                raise ValidationError(limited)
+
+        # Проверка через внешний сервис (упомянут в политике
+        # конфиденциальности, раздел 3). Адрес - через params: requests
+        # сам экранирует его в ссылке, иначе "&" или "#" в адресе меняли бы
+        # запрос.
         try:
-            api_url = f"https://rapid-email-verifier.fly.dev/api/validate?emai\
-l={email}"
-            response = requests.get(api_url, timeout=5)
+            response = requests.get(
+                'https://rapid-email-verifier.fly.dev/api/validate',
+                params={'email': email}, timeout=5)
             response.raise_for_status()
             data = response.json()
-        except requests.exceptions.RequestException:
-            # Если API недоступен, просто логируем и пропускаем проверку
-            logger.warning(f"Email verification API failed for {email}")
+        except (requests.exceptions.RequestException, ValueError):
+            # Сервис недоступен или ответил не JSON - пропускаем проверку.
+            # В лог - только домен: адрес целиком - персональные данные.
+            logger.warning('Email verification API failed for domain %s',
+                           email.rsplit('@', 1)[-1])
+            return email
+        if not isinstance(data, dict):
             return email
 
         # Анализ результата API
@@ -66,7 +79,8 @@ l={email}"
 
         return email
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, request=None, **kwargs):
+        self.request = request
         super().__init__(*args, **kwargs)
         self.fields['username'].widget.attrs.update(
             {'class': 'form-control', 'maxlength': 15})

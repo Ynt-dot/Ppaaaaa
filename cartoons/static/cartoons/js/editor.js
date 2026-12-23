@@ -124,17 +124,74 @@ function saveCurrentFrame() {
     }
 }
 
+// ========== Миниатюры кадров ==========
+// В полосе кадров - уменьшенные копии, а не сами кадры 3000x2000:
+// браузер держит картинки распакованными (~24 МБ на кадр), и на длинном
+// мульте полоса съедала гигабайты памяти - вкладка могла упасть вместе с
+// нарисованным.
+const THUMB_W = 120;
+const THUMB_H = 80;
+const thumbCache = new Map();  // кадр (dataURL) -> миниатюра (dataURL)
+const thumbCanvas = document.createElement('canvas');
+thumbCanvas.width = THUMB_W;
+thumbCanvas.height = THUMB_H;
+const thumbCtx = thumbCanvas.getContext('2d');
+let thumbQueue = Promise.resolve();
+
+// Миниатюры делаются по одной, в очереди: распаковывать сотни
+// полноразмерных кадров разом - тот же удар по памяти.
+function thumbnailFor(frame) {
+    if (thumbCache.has(frame)) return Promise.resolve(thumbCache.get(frame));
+    thumbQueue = thumbQueue.then(async () => {
+        if (thumbCache.has(frame)) return;
+        const img = new Image();
+        await new Promise(resolve => {
+            img.onload = resolve;
+            img.onerror = resolve;  // битый кадр не должен вешать очередь
+            img.src = frame;
+        });
+        if (!img.naturalWidth) return;
+        thumbCtx.clearRect(0, 0, THUMB_W, THUMB_H);
+        thumbCtx.drawImage(img, 0, 0, THUMB_W, THUMB_H);
+        thumbCache.set(frame, thumbCanvas.toDataURL());
+    });
+    return thumbQueue.then(() => thumbCache.get(frame));
+}
+
+function setThumb(img, frame) {
+    img._frame = frame;  // к моменту готовности кадр в этом <img> мог смениться
+    const cached = thumbCache.get(frame);
+    if (cached) {
+        img.src = cached;
+        return;
+    }
+    img.removeAttribute('src');
+    thumbnailFor(frame).then(thumb => {
+        if (thumb && img._frame === frame) img.src = thumb;
+    });
+}
+
+// Убрать из кэша миниатюры кадров, которых больше нет (каждый штрих
+// создаёт новый кадр - без чистки кэш держал бы все старые версии)
+function pruneThumbCache() {
+    const alive = new Set(frames);
+    for (const frame of thumbCache.keys()) {
+        if (!alive.has(frame)) thumbCache.delete(frame);
+    }
+}
+
 // Обновление миниатюры текущего кадра
 function updateCurrentThumbnail() {
     const thumb = document.querySelector(`.frame-thumb[data-index="${currentFrameIndex}"]`);
     if (thumb) {
-        thumb.src = frames[currentFrameIndex];
+        setThumb(thumb, frames[currentFrameIndex]);
         thumb.style.background = currentBg();
     }
 }
 
 // Полное обновление списка миниатюр
 function updateFramesUI() {
+    pruneThumbCache();
     framesStrip.innerHTML = '';
     frames.forEach((frame, index) => {
         // Создаём контейнер для миниатюры и номера
@@ -145,7 +202,7 @@ function updateFramesUI() {
 
         // Миниатюра
         let img = document.createElement('img');
-        img.src = frame;
+        setThumb(img, frame);
         img.className = 'frame-thumb';
         img.style.background = frameBgs[index];
         img.dataset.index = index;
@@ -541,6 +598,11 @@ saveBtn.addEventListener('click', () => {
     // Описание
     const descInput = document.getElementById('modal-description');
     if (descInput) descInput.value = typeof currentCartoonDescription !== 'undefined' ? currentCartoonDescription : '';
+    // прошлая ошибка сохранения не должна висеть при новой попытке
+    if (!saving) {
+        saveError.classList.add('d-none');
+        saveProgress.classList.add('d-none');
+    }
     saveModal.show();
 });
 
@@ -567,10 +629,94 @@ confirmSave.addEventListener('click', () => {
     document.getElementById('description-input').value = description;
     document.getElementById('frames-input').value = JSON.stringify(frames);
     frameBackgroundsInput.value = JSON.stringify(frameBgs);
-    formChanged = false;
-    exitFullscreen();
-    document.getElementById('editor-form').submit();
+    sendCartoon();
 });
+
+// ========== Отправка мульта на сервер ==========
+// Фоновым запросом, без ухода со страницы: при любой ошибке (проверка
+// кадров, лимит частоты, таймаут хостинга, обрыв связи) нарисованное
+// остаётся в редакторе, а в окне сохранения - понятное сообщение.
+// XMLHttpRequest, а не fetch - ради процента загрузки длинного мульта.
+const saveProgress = document.getElementById('save-progress');
+const saveError = document.getElementById('save-error');
+let saving = false;
+
+function getCsrfToken() {
+    for (const c of document.cookie.split(';')) {
+        const t = c.trim();
+        if (t.startsWith('csrftoken=')) return decodeURIComponent(t.slice('csrftoken='.length));
+    }
+    return '';
+}
+
+function setSaveProgress(text) {
+    saveProgress.textContent = text;
+    saveProgress.classList.remove('d-none');
+}
+
+function failSave(text) {
+    saving = false;
+    confirmSave.disabled = false;
+    saveProgress.classList.add('d-none');
+    saveError.textContent = text;
+    saveError.classList.remove('d-none');
+}
+
+// Ошибки, на которые сервер не ответил своим JSON (их отдаёт хостинг
+// или Django до нашего кода)
+function saveErrorForStatus(status) {
+    if (status === 413) {
+        return 'Мульт слишком большой для сервера. Попробуйте уменьшить число кадров.';
+    }
+    if (status === 502 || status === 503 || status === 504) {
+        return 'Сервер не успел ответить. Возможно, мульт всё же сохранился - ' +
+            'загляните в свой профиль в новой вкладке, прежде чем отправлять ещё раз. ' +
+            'Эту вкладку с рисунком не закрывайте.';
+    }
+    if (status === 403) {
+        return 'Сервер отклонил сохранение (403). Войдите в аккаунт в новой вкладке ' +
+            'и попробуйте ещё раз - эту вкладку с рисунком не закрывайте.';
+    }
+    return 'Не удалось сохранить мульт (ошибка ' + status + '). Попробуйте ещё раз - рисунок никуда не делся.';
+}
+
+function sendCartoon() {
+    if (saving) return;
+    saving = true;
+    confirmSave.disabled = true;
+    saveError.classList.add('d-none');
+
+    const data = new FormData(document.getElementById('editor-form'));
+    // токен из формы мог устареть (вход/выход в другой вкладке) - берём
+    // актуальный из cookie и шлём заголовком
+    data.delete('csrfmiddlewaretoken');
+
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', window.location.pathname + window.location.search);
+    xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+    xhr.setRequestHeader('X-CSRFToken', getCsrfToken());
+    xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable) {
+            setSaveProgress('Отправка: ' + Math.round(e.loaded / e.total * 100) + '%');
+        }
+    };
+    xhr.upload.onload = () => setSaveProgress('Сервер обрабатывает мульт…');
+    xhr.onload = () => {
+        let body = null;
+        try { body = JSON.parse(xhr.responseText); } catch (e) { /* не JSON */ }
+        if (xhr.status === 200 && body && body.redirect_url) {
+            formChanged = false;  // сохранено - уходим без предупреждения
+            setSaveProgress('Сохранено!');
+            window.location.href = body.redirect_url;
+            return;
+        }
+        failSave(body && body.error ? body.error : saveErrorForStatus(xhr.status));
+    };
+    xhr.onerror = () => failSave(
+        'Нет связи с сервером. Проверьте интернет и попробуйте ещё раз - рисунок никуда не делся.');
+    setSaveProgress('Отправка: 0%');
+    xhr.send(data);
+}
 
 // ========== Отмена действия ==========
 
