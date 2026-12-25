@@ -48,6 +48,10 @@ class RunLocalTests(SimpleTestCase):
             lock[repo] = {"tag": "v1.0.0"}
             for folder, data in ((pinned, "pinned"), (working, "local")):
                 folder.mkdir(parents=True)
+                if repo == "Panetix" and folder == working:
+                    (folder / "vendor").mkdir()
+                    for asset in ("template.js", "panetix-player.js", "vendor/bootstrap.min.css"):
+                        (folder / asset).write_text(data)
                 for name in files:
                     (folder / name).write_text(data, encoding="utf-8")
         (self.base / "components.json").write_text(json.dumps({"components": lock}))

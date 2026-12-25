@@ -176,10 +176,8 @@ Django формирует страницы по шаблонам сайта. А�
   `frames|json_script:"frames-data"` и `framesData`. Черновики хранятся
   в IndexedDB браузера. Для публикации `editor-publish.js` предоставляет
   `window.frameTransport` с методами `begin`, `part` и `finish`.
-- При просмотре `detail.html` передаёт Panetix адрес API, число кадров,
-  FPS и версию содержимого. Проигрыватель запрашивает PNG по индексу.
-  `cartoon_frame()` возвращает фон в `X-Frame-Background` и отвечает
-  кодом 409 при смене версии. Доступом к БД управляет Django.
+- [Общая оболочка PX](../cartoons/templates/cartoons/_px.html) и [_px_scripts.html](../cartoons/templates/cartoons/_px_scripts.html) обслуживают локальную страницу и опубликованный мульт. Права, форма POST с CSRF и статистика принадлежат Django. Для нового PX используются слоты actions и statistics. Тег legacy_px нужен временно для закреплённого v1.0.4.
+- Для PX API 1.0 Django читает первые 24 байта PNG первого кадра через SQL Substr, чтобы передать размеры без дополнительного HTTP-запроса. [Адаптер](../cartoons/static/cartoons/js/panetix-adapter.js) формирует AnimationSource. Он проверяет адрес, ограничивает тело ответа 32 МиБ, передаёт сигнал отмены и проверяет X-Frame-Background. Ответ 409 означает смену ревизии. Буфер и перемотка принадлежат PX. См. [проверки](COMPONENTS.md#panetix-и-px-api-10).
 
 ## Ключевые сценарии
 

@@ -68,7 +68,8 @@ class LocalHandler(StaticFilesHandler):
         ):
             start_response("403 Forbidden", [("Content-Length", "0")])
             return [b""]
-        environ["runlocal"] = {"label": self.label, "local_file": self.local_file}
+        environ["runlocal"] = {"label": self.label, "local_file": self.local_file,
+                               "local_px": "panetix" in self.roots}
         return super().__call__(environ, start_response)
 
     def local_file(self, name):
@@ -120,6 +121,8 @@ class Command(RunServer):
             for flag, (repo, files) in COMPONENTS.items():
                 local = flag in selected
                 root = (base.parent if local else base / "components") / repo / "web"
+                if flag == "px" and local:
+                    files += ("template.js", "panetix-player.js", "vendor/bootstrap.min.css")
                 for name in files:
                     if not regular_file(root / name):
                         raise CommandError(f"Файл отсутствует или небезопасен: {root / name}")

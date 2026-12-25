@@ -5,6 +5,9 @@ from .models import (
     BACKGROUND_BLACK, BACKGROUND_WHITE, normalize_frame_backgrounds,
 )
 import gzip
+import struct
+from django.db.models import BinaryField
+from django.db.models.functions import Substr
 import json
 import zlib
 import logging
@@ -478,6 +481,24 @@ def cartoon_frame(request, pk):
     return response
 
 
+def _px_component(request):
+    # Only the trusted development handler supplies this mapping.
+    local = request.META.get("runlocal")
+    if isinstance(local, dict) and local.get("local_px"):
+        return True
+    return (settings.BASE_DIR / "components/Panetix/web/panetix-player.js").is_file()
+
+
+def _frame_size(pk):
+    # Read just the PNG header, never embed the first image in the page.
+    header = (CartoonFrame.objects.filter(cartoon_id=pk, position=0)
+              .annotate(header=Substr("png", 1, 24, output_field=BinaryField()))
+              .values_list("header", flat=True).first())
+    if not header or len(header) != 24 or header[12:16] != b"IHDR":
+        return 0, 0
+    return struct.unpack(">II", header[16:24])
+
+
 def detail(request, pk):
     cartoon = get_object_or_404(
         Cartoon.objects.select_related(
@@ -582,6 +603,9 @@ def detail(request, pk):
         'has_continuations': has_continuations,
     }
     if cartoon.frame_count:
+        context["px_component"] = _px_component(request)
+        if context["px_component"]:
+            context["frame_width"], context["frame_height"] = _frame_size(pk)
         context["frame_count"] = _frames_count(cartoon)
         context["file_extensions"] = EXTENSIONS
         context["frame_version"] = cartoon.updated_at.isoformat()
@@ -2454,6 +2478,7 @@ def update_description(request):
 @require_GET
 def panetix(request):
     return render(request, 'cartoons/panetix.html', {
+        "px_component": _px_component(request),
         "file_extensions": EXTENSIONS,
         'page_theme': _user_theme(request.user),
     })

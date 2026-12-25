@@ -78,6 +78,33 @@ class LocalFormatTests(TestCase):
         self.assertContains(response, 'accept=".ppaaaaa,.2p5a,.tpfa,.pp5a,.ppfa"')
         self.assertContains(response, 'panetix/player.js')
 
+    def test_component_templates_and_frame_access(self):
+        config = {"local_px": True, "local_file": lambda path: None}
+        url = reverse("detail", args=[self.cartoon.pk])
+        guest = self.client.get(url, runlocal=config)
+        self.assertNotContains(guest, "download-cartoon")
+        self.assertContains(guest, 'slot="statistics"')
+        self.assertContains(guest, 'data-width="1"')
+        self.assertContains(guest, 'data-height="1"')
+        self.assertContains(guest, 'data-count="1"')
+        self.assertContains(guest, self.cartoon.updated_at.isoformat())
+        self.client.force_login(self.owner)
+        page = self.client.get(url, runlocal=config)
+        self.assertContains(page, 'slot="actions"')
+        self.assertContains(page, "csrfmiddlewaretoken")
+        local = self.client.get(reverse("panetix"), runlocal=config)
+        for response in (page, local):
+            self.assertContains(response, "<panetix-player", count=1)
+            self.assertNotContains(response, 'id="frame-slider"')
+            self.assertNotContains(response, 'id="panetix-file"')
+            paths = ["panetix/" + name + ".js" for name in
+                     ("ppaaaaa", "template", "player", "panetix-player")]
+            paths.append("cartoons/js/panetix-adapter.js")
+            positions = [response.content.index(path.encode()) for path in paths]
+            self.assertEqual(positions, sorted(positions))
+        self.cartoon.refresh_from_db()
+        self.assertEqual(self.cartoon.views_count, 2)
+
     def test_single_frame(self):
         self.cartoon.frames_data = [PNG_FRAME] * 15
         self.cartoon.save()

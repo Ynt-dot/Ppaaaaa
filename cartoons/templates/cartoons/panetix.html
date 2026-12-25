@@ -2,32 +2,11 @@
 {% load static cartoon_tags %}
 {% block title %}Panetix{% endblock %}
 {% block extra_head %}
-<link rel="stylesheet" href="{% static_v 'panetix/player.css' %}">
+{% if not px_component %}<link rel="stylesheet" href="{% static_v 'panetix/player.css' %}">{% endif %}
 {% endblock %}
 {% block content %}
-<main class="panetix-player">
-    <h1 class="h3">Panetix <small class="text-muted" id="px-version"></small></h1>
-    <label for="panetix-file" class="form-label">Открыть мульт ({{ file_extensions|join:" / " }})</label>
-    <input id="panetix-file" class="form-control mb-3" type="file" accept="{{ file_extensions|join:',' }}">
-    <p id="panetix-status" role="status">Выберите файл. Он не отправляется на сайт.</p>
-    <div class="card shadow mb-3">
-        <div class="panetix-stage">
-            <img id="frame-display" alt="Кадр" class="card-img-top" hidden>
-            <span class="panetix-wheel" role="status" aria-label="Загрузка" hidden></span>
-        </div>
-        <div class="card-footer">
-            <div class="d-flex align-items-center gap-2 mb-2">
-                <span>Кадр</span><input type="range" id="frame-slider" class="form-range" min="0" max="0" value="0" disabled>
-                <span id="frame-counter">0 / 0</span>
-            </div>
-            <button id="play-pause-btn" class="btn btn-github" disabled>▶️ Воспроизвести</button>
-        </div>
-    </div>
-    <h2 class="h4" id="panetix-title"></h2>
-    <p id="panetix-description"></p>
-</main>
+{% include "cartoons/_px.html" %}
 {% endblock %}
 {% block extra_scripts %}
-<script src="{% static_v 'panetix/ppaaaaa.js' %}"></script>
-<script src="{% static_v 'panetix/player.js' %}"></script>
+{% include "cartoons/_px_scripts.html" %}
 {% endblock %}

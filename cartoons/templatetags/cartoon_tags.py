@@ -1,4 +1,5 @@
 import os
+from django.conf import settings
 
 from django import template
 from django.contrib.staticfiles import finders
@@ -13,6 +14,27 @@ from django.utils.html import format_html
 from cartoons.models import Cartoon
 
 register = template.Library()
+
+
+@register.simple_tag(takes_context=True)
+def legacy_px(context):
+    """Reuse the locked 1.0.4 UI until a release with PX API is pinned."""
+    html = (settings.BASE_DIR / "components/Panetix/web/index.html").read_text(encoding="utf-8")
+    # Only literal markup from the verified release is trusted. No template evaluation.
+    main = html.split('<main class="panetix-player">', 1)[1].split("</main>", 1)[0]
+    if not context.get("frame_count"):
+        extensions = context["file_extensions"]
+        main = main.replace(".ppaaaaa / .2p5a", " / ".join(extensions))
+        main = main.replace(".ppaaaaa,.2p5a", ",".join(extensions))
+        return format_html('<main class="panetix-player">{}</main>', mark_safe(main))
+    card = main[main.index('<div class="card '):main.index('<h2 ')]
+    before, after = card.split('<div class="panetix-stage">', 1)
+    return format_html(
+        '{}<div class="panetix-stage" data-url="{}" data-count="{}" data-version="{}" data-fps="{}">{}',
+        mark_safe(before), reverse("cartoon_frame", args=[context["cartoon"].pk]),
+        str(context["frame_count"]), context["frame_version"], str(context["cartoon"].fps),
+        mark_safe(after),
+    )
 
 
 def balanced_row_sizes(count, per_row=4):

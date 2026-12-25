@@ -4,7 +4,7 @@
 {% block title %}{{ cartoon.title }}{% endblock %}
 
 {% block extra_head %}
-<link rel="stylesheet" href="{% static_v 'panetix/player.css' %}">
+{% if not px_component %}<link rel="stylesheet" href="{% static_v 'panetix/player.css' %}">{% endif %}
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Ппааааа">
 <meta property="og:title" content="{{ cartoon.title }}">
@@ -27,35 +27,7 @@
     <div class="col-md-8">
 
         {% if frame_count %}
-        <div class="card shadow mb-3">
-            <div class="panetix-stage" data-url="{% url 'cartoon_frame' cartoon.pk %}" data-count="{{ frame_count }}" data-version="{{ frame_version }}" data-fps="{{ cartoon.fps }}">
-                <img id="frame-display" hidden alt="Кадр" class="card-img-top frame-display-img">
-                <span class="panetix-wheel" role="status" aria-label="Загрузка"></span>
-            </div>
-            <div class="card-footer">
-                <div class="d-flex align-items-center gap-2 mb-2">
-                    <span>Кадр</span>
-                    <input type="range" id="frame-slider" disabled class="form-range" min="0" max="0" value="0">
-                    <span id="frame-counter">0 / 0</span>
-                </div>
-                <div class="d-flex align-items-center gap-2 flex-wrap">
-                    <button id="play-pause-btn" disabled class="btn btn-github">▶️ Воспроизвести</button>
-                    {% if can_download_cartoon %}
-                    <form method="post" action="{% url 'download_cartoon' cartoon.pk %}" class="d-flex gap-1 flex-wrap">
-                        {% csrf_token %}
-                        <select name="extension" class="form-select w-auto" aria-label="Расширение файла">
-                            {% for ext in file_extensions %}<option value="{{ ext }}">{{ ext }}</option>{% endfor %}
-                        </select>
-                        <button id="download-cartoon" class="btn btn-outline-secondary" type="submit">Скачать</button>
-                    </form>
-                    {% endif %}
-                    <span class="views-tooltip ms-auto text-muted"
-                          data-tooltip="Уникальных: {{ unique_views }} / Всего: {{ total_views }}">
-                        <i class="bi bi-eye-fill"></i> {{ unique_views }}
-                    </span>
-                </div>
-            </div>
-        </div>
+        {% include "cartoons/_px.html" %}
         {% else %}
         {% if cartoon.preview %}
         <img src="{{ cartoon.preview.url }}" class="img-fluid rounded shadow mb-3" alt="{{ cartoon.title }}">
@@ -211,7 +183,7 @@
 
 {% block extra_scripts %}
 {% if frame_count %}
-<script src="{% static_v 'panetix/player.js' %}"></script>
+{% include "cartoons/_px_scripts.html" %}
 {% endif %}
 <script src="{% static_v 'cartoons/js/comments.js' %}"></script>
 

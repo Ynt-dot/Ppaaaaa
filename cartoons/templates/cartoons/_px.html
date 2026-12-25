@@ -1,0 +1,35 @@
+{% load cartoon_tags l10n %}
+{% if px_component %}
+<panetix-player class="d-block mb-3"
+    {% if frame_count %}data-url="{% url 'cartoon_frame' cartoon.pk %}"
+    data-count="{{ frame_count|unlocalize }}" data-version="{{ frame_version }}"
+    data-fps="{{ cartoon.fps|unlocalize }}" data-width="{{ frame_width|unlocalize }}"
+    data-height="{{ frame_height|unlocalize }}"{% endif %}>
+{% else %}
+{% legacy_px %}
+<div class="d-flex align-items-center gap-2 flex-wrap mb-3">
+{% endif %}
+    {% if frame_count %}
+    {% if can_download_cartoon %}
+    <form slot="actions" method="post" action="{% url 'download_cartoon' cartoon.pk %}" class="d-flex gap-1 flex-wrap">
+        {% csrf_token %}
+        <select name="extension" class="form-select w-auto" aria-label="Расширение файла">
+            {% for ext in file_extensions %}<option value="{{ ext }}">{{ ext }}</option>{% endfor %}
+        </select>
+        <button id="download-cartoon" class="btn btn-outline-secondary" type="submit">Скачать</button>
+    </form>
+    {% endif %}
+    <span slot="statistics" class="views-tooltip ms-auto text-muted"
+          data-tooltip="Уникальных: {{ unique_views }} / Всего: {{ total_views }}">
+        <i class="bi bi-eye-fill"></i> {{ unique_views }}
+    </span>
+    {% endif %}
+{% if px_component %}
+</panetix-player>
+<div data-px-fallback role="status" hidden>
+    <p>Не удалось открыть проигрыватель. Обновите страницу.</p>
+    {% if cartoon.preview %}<img data-preview="{{ cartoon.preview.url }}" class="img-fluid rounded" alt="{{ cartoon.title }}">{% endif %}
+</div>
+{% else %}
+</div>
+{% endif %}

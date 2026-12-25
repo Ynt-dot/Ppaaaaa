@@ -1,0 +1,8 @@
+{% load cartoon_tags %}
+{% if px_component or not frame_count %}<script src="{% static_v 'panetix/ppaaaaa.js' %}"></script>{% endif %}
+{% if px_component %}<script src="{% static_v 'panetix/template.js' %}"></script>{% endif %}
+<script src="{% static_v 'panetix/player.js' %}"></script>
+{% if px_component %}
+<script src="{% static_v 'panetix/panetix-player.js' %}"></script>
+<script src="{% static_v 'cartoons/js/panetix-adapter.js' %}"></script>
+{% endif %}
