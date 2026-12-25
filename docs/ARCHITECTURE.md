@@ -112,10 +112,14 @@ cartoons/                  # единственное Django-приложени�
   utils.py                   # сборка GIF, письмо верификации email
   templatetags/cartoon_tags.py  # фильтры time_ago, profile_url, display_name
   management/commands/delete_unverified_users.py  # чистка неподтверждённых аккаунтов
-  components/AnimateFX/web/editor.js  # рисование, покадровый редактор
-  components/Panetix/web/player.js   # общий проигрыватель локальных и опубликованных мультов
+  frame_uploads.py          # временная загрузка PNG
+  ppaaaaa_export.py         # выдача архива опубликованного мульта
+  static/cartoons/js/editor-publish.js # передача кадров на сервер
   static/cartoons/js/comments.js # блок комментариев (страница мульта, конкурсы)
   templates/cartoons/            # шаблоны страниц
+components/AnimateFX/web/editor.js  # рисование, покадровый редактор
+components/Panetix/web/player.js    # воспроизведение
+components.json            # версии и контрольные суммы
 templates/                 # общие шаблоны (base.html, registration/*)
 data/news.html             # НЕ в git - блок новостей на главной (см. ниже)
 data/announcement.html     # НЕ в git - объявление наверху главной (см. ниже)
@@ -140,6 +144,27 @@ data/contests/*.html       # НЕ в git - страницы конкурсов /
 | `SiteSettings` | Синглтон (всегда `pk=1`) с общесайтовыми настройками - пока только `default_avatar_gif` (аватар по умолчанию, см. "Аватары"). |
 | `AccountAccessLog` | Одна строка на пару (пользователь, IP): `device_id`, `user_agent`, `first_seen`/`last_seen`/`visit_count` - см. "IP/устройства аккаунтов и баны по ним". |
 | `BannedIdentifier` | Ручной бан IP-адреса или `device_id` администратором - `kind`, `value`, `reason`, `banned_by`. |
+| `ContestAppearance` | Выбор темы для отдельного конкурса. |
+| `RateLimitLock`, `RateLimitEvent` | Блокировки и события для ограничения частоты запросов. |
+
+## Встраивание редактора и проигрывателя
+
+Django формирует страницы по шаблонам сайта. Автономные `web/index.html`
+используются при отдельном запуске компонентов. При изменении разметки
+сверяйте обе версии интерфейса и [инструкцию подключения](COMPONENTS.md).
+
+- В `editor.html` выбор `page_theme` определяет дополнительные кнопки
+  `.color-btn`. Редактор читает `data-color` и меняет контрастные чернила
+  при смене фона. Палитра задаёт инструменты рисования, не ограничивая
+  цвета импортированных PNG.
+- При правке и продолжении Django передаёт исходные кадры через
+  `frames|json_script:"frames-data"` и `framesData`. Черновики хранятся
+  в IndexedDB браузера. Для публикации `editor-publish.js` предоставляет
+  `window.frameTransport` с методами `begin`, `part` и `finish`.
+- При просмотре `detail.html` передаёт Panetix адрес API, число кадров,
+  FPS и версию содержимого. Проигрыватель запрашивает PNG по индексу.
+  `cartoon_frame()` возвращает фон в `X-Frame-Background` и отвечает
+  кодом 409 при смене версии. Доступом к БД управляет Django.
 
 ## Ключевые сценарии
 
@@ -699,12 +724,12 @@ search_tag_mode`, кнопка-переключатель `#search-mode-btn`
 - Кнопка "➕ Продолжить" в меню на странице мульта (`detail.html`)
   ведёт на `{% url 'editor_create' %}?continue=<pk>` - `editor()` на
   GET без `pk` подхватывает `?continue=`, подгружает `frames_data`
-  исходного мульта как отправную точку (`context['frames_json']`,
+  исходного мульта как отправную точку (`context["frames"]`,
   тот же механизм, что и для редактирования своего мульта) и кладёт
   `continuation_of` в контекст. `editor.html` рендерит его в скрытое
-  поле формы, значение статично и не требует JS - форма и так всегда
-  отправляется на `/new/`, независимо от того, как была открыта
-  страница (обычное создание или продолжение).
+  поле формы. При завершении публикации `finish()` отправляет данные
+  на текущий путь с параметрами запроса. Для продолжения сохраняется
+  `?continue=<pk>`.
 - На POST `continuation_of` читается из тела запроса и проставляется
   **только при первом создании** мульта (`if not cartoon: ...`) -
   при последующем редактировании того же мульта (`editor_edit`)

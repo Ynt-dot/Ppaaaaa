@@ -2,10 +2,10 @@
 
 ## Что это за проект
 
-Сайт для покадрового рисования и публикации коротких мультфильмов
-("флипбук"-анимация в духе Мультатора): пользователь рисует кадр за
-кадром прямо в браузере, сайт склеивает их в GIF, мульт публикуется в
-общей ленте с лайками, комментариями и избранным.
+Сайт для покадрового рисования и публикации мультов. В браузере
+пользователь рисует в AnimateFX. Django хранит кадры в формате PNG
+и создаёт GIF для превью. Panetix загружает кадры для просмотра мульта.
+В ленте доступны лайки, комментарии и избранное.
 
 Стараюсь держать документацию в удобочитаемом виде. В первую очередь для себя, чтобы перечитывать её через пол года, когда что-то забуду. А также для тех, кто хочет помогать в разработке или создать свой проект на базе этого (перед этим ознакомьтесь с лицензией).
 
@@ -130,7 +130,7 @@ git remote -v
     2. Сохранить себе куда-нибудь эти изменения.
     3. Откатить изменения к состоянию репозитория (`git checkout -- [путь изменённого файла]`).
     4. Теперь можно спокойно выполнить `git pull`.
-3. После обновления до delta 1 или более новой версии проверьте встроенные релизы компонентов и выполните обычные команды обновления:
+3. Если в существующей базе ещё нет миграции 0045, сначала изучите [порядок переноса кадров](docs/OPERATIONS.md). При переходе со старого JSON выполните поэтапный перенос с резервной копией и проверкой 0044 до общей миграции. Для обычного обновления используйте следующие команды.
 
     ```bash
     python scripts/manage_components.py verify
@@ -143,7 +143,7 @@ git remote -v
 
     При переходе с gamma 3 на delta 1 вместо обычного `collectstatic` рекомендуется один раз выполнить `python manage.py collectstatic --clear --noinput`, чтобы убрать старые файлы редактора и проигрывателя. Используйте `--clear` только если `STATIC_ROOT` указывает на каталог с генерируемой статикой, а не на медиафайлы или другой каталог с пользовательскими данными.
     1. Бонусом можно прописать `touch passenger_wsgi.py`.
-4. Не забудье обновить `Ppaaaaa\local_settings.py` на основе `Ppaaaaa\local_settings.py.example`!
+4. Не забудьте обновить `Ppaaaaa\local_settings.py` на основе `Ppaaaaa\local_settings.py.example`!
 5. Чтобы увидеть изменения, вам необходимо перезапустить проект. Для этого создайте файл **.restart-app** в корневой директории вашего сайта (`touch .restart-app`). После перезапуска проекта файл будет удалён автоматически.
 
 ### 3. Установка на Windows (для разработки)
@@ -152,13 +152,13 @@ git remote -v
 2. `python3 --version`  
     **ВАЖНО!** Python должен быть предварительно установлен
 3. `python3 -m venv venv`
-4. `venv/Scripts/activate`
+4. В PowerShell выполните `.\venv\Scripts\Activate.ps1`.
 5. `python.exe -m pip install --upgrade pip`
 6. `pip install -r requirements-dev.txt`
-7. `python manage.py migrate`
-8. `python manage.py collectstatic --noinput`
-9. `python manage.py createsuperuser` (Создание админки)
-10. создайте `Ppaaaaa\local_settings.py` на основе `Ppaaaaa\local_settings.py.example`!
+7. Создайте `Ppaaaaa\local_settings.py` по образцу `Ppaaaaa\local_settings.py.example` и проверьте настройки локальной базы.
+8. `python scripts/manage_components.py verify`
+9. `python manage.py migrate`
+10. Выполните `python manage.py collectstatic --noinput`, затем при необходимости `python manage.py createsuperuser`.
 11. `python manage.py runserver` (Запуск сервера)  
     Сервер поднимется на локальном IP.
     1. Для остановки нажмите **Ctrl+C**!
@@ -167,10 +167,11 @@ git remote -v
 
 Если `origin` ещё указывает на прежний адрес, выполните `git remote set-url origin https://github.com/Animatic-Labs/Ppaaaaa.git` из корня Ppaaaaa. В GitHub Desktop также можно изменить адрес через Repository -> Repository Settings -> Remote.
 
-1. Убедитесь, что вы в каталоге сайта и активировали виртуальное окружение (`source venv/bin/activate`)!
-2. `git pull`.
-3. Пункты 5-8 из инструкции 3.
-4. Пункты 10-11 из инструкции 3.
+1. В корне сайта активируйте окружение в PowerShell командой `.\venv\Scripts\Activate.ps1`.
+2. Выполните `git pull`, затем `python scripts/manage_components.py verify`. При ошибке остановитесь.
+3. Выполните `python -m pip install -r requirements-dev.txt` и сверьте локальные настройки с образцом.
+4. При переходе со старого хранения кадров следуйте [инструкции переноса](docs/OPERATIONS.md). Для обычного обновления выполните `python manage.py migrate`, затем `python manage.py collectstatic --noinput`.
+5. Запустите `python manage.py runserver`. Для подключения другой пары локальных тегов см. [COMPONENTS.md](docs/COMPONENTS.md).
 
 ## ЗАДАЧИ
 
@@ -215,7 +216,7 @@ git remote -v
 - Добавить вики (Использовать [Вики Мультатора](https://web.archive.org/web/20121029055627/http://multator.ru/wiki) как пример)
 - Добавить кастомные страницы ошибок
 - Добавить регистрацию через социальные сети
-- Добавить возможность загрузки мультфильмов с других сервисов
+- Добавить возможность загрузки мультов с других сервисов
 - Добавить зеркало мультов с других сервисов (Вот ссылки на сайты для рисования Мультатор, Лонети, Рисовакула и  - <https://multator.ru>, <https://loneti.ru/>, <https://smigames.ru/risovakula/info>. Дровран - <https://drawrun.com/latest>. Drawn - <https://drawn.digifi.ca>. Anishare - <https://anishare.co>. Нашёл ещё The Animator - <https://theanimator.co.uk/>).
 - Добавить конкурсы
 - Добавить рекламу
@@ -296,7 +297,7 @@ git remote -v
 Парочка полезных сайтов  
 [Веб-памятник Мультатору](https://karakuliiii.neocities.org/shrines/mult/multator-shrine)  
 [Сайт с рисовалками мультов (для поиска конкурентов и сравнения с ними)](http://www.newart.ru/htm/flash/risovalka_7.htm)  
-[Ещё одна малоизвестная рисовалка мультов](mult-uroki.ru)  
+Ещё одна рисовалка мультов - `mult-uroki.ru`
 <https://toonio.ru>  
 <https://loneti.ru>  
 <https://smigames.ru/risovakula/info>  
