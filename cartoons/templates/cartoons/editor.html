@@ -62,8 +62,8 @@
 
                     {% if user.is_authenticated %}
                     <div class="tool-group">
-                        <button type="button" class="tool-btn" id="import-file" title="Открыть файл .ppaaaaa или .2p5a" aria-label="Открыть файл .ppaaaaa или .2p5a"><i class="bi bi-folder2-open"></i></button>
-                        <input type="file" id="cartoon-file" accept=".ppaaaaa,.2p5a" hidden>
+                        <button type="button" class="tool-btn" id="import-file" title="Открыть мульт ({{ file_extensions|join:', ' }})" aria-label="Открыть мульт"><i class="bi bi-folder2-open"></i></button>
+                        <input type="file" id="cartoon-file" accept="{{ file_extensions|join:',' }}" hidden>
                     </div>
                     {% endif %}
                     <!-- Инструменты рисования -->
@@ -144,7 +144,7 @@
                     <hr>
                 {% endif %}
                 {% if not user.is_authenticated %}
-                    <p>Рекомендуем <a href="{% url 'register' %}">зарегистрироваться</a>. Мульты незарегистрированных пользователей сохраняются как анонимные. Помимо этого зарегистрированные пользователи могут редактировать свои мульты, сохранять их в файлы .ppaaaaa или .2p5a и открывать локальные файлы.
+                    <p>Рекомендуем <a href="{% url 'register' %}">зарегистрироваться</a>. Мульты гостей сохраняются как анонимные. После входа можно редактировать свои мульты, сохранять их в файлы .ppaaaaa и открывать локальные файлы.
                     </p>
                     <hr>
                 {% endif %}

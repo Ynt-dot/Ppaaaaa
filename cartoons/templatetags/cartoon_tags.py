@@ -57,12 +57,18 @@ def cartoons(context, *pks):
         request=context.get('request')))
 
 
-@register.simple_tag
-def static_v(path):
+@register.simple_tag(takes_context=True)
+def static_v(context, path):
     """{% static %} с версией ?v=<mtime файла>. У нашей статики нет хэшей
     в именах, и браузер мог держать старый JS при новом шаблоне - с
     версией адрес меняется при каждом изменении файла."""
     url = static(path)
+    request = context.get("request")
+    local = request.META.get("runlocal") if request is not None else None
+    if isinstance(local, dict):
+        asset = local["local_file"](path)
+        if asset:
+            return f"{url}?v=dev-{asset.stat().st_mtime_ns}"
     full_path = finders.find(path)
     if not full_path:
         return url

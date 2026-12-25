@@ -12,12 +12,13 @@ import tempfile
 import zipfile
 from io import BytesIO
 
+from django.conf import settings
 from PIL import Image, UnidentifiedImageError
 
 from .utils import FRAME_PREFIX, MAX_FRAME_SIZE
 
-FORMAT_VERSION = '1.0'
-EDITOR_VERSION = "1.0.2"
+FORMAT_VERSION = "1.0"
+EXTENSIONS = (".ppaaaaa", ".2p5a", ".tpfa", ".pp5a", ".ppfa")
 MAX_ARCHIVE = 256 * 1024 * 1024
 MAX_FRAME = 32 * 1024 * 1024
 MAX_FRAMES = 5000
@@ -25,6 +26,20 @@ MAX_FRAMES = 5000
 
 class ExportError(ValueError):
     """The stored cartoon cannot be represented in the supported format."""
+
+
+def pinned_editor_version():
+    """Compatibility target for this download, not the original drawing app."""
+    try:
+        lock = json.loads((settings.BASE_DIR / "components.json").read_text(encoding="utf-8"))
+        tag = lock["components"]["AnimateFX"]["tag"]
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise ExportError("Не удалось определить закреплённую версию AnimateFX.") from exc
+    pattern = rf"v{re.escape(FORMAT_VERSION)}\.(0|[1-9][0-9]{{0,15}})"
+    match = re.fullmatch(pattern, tag) if isinstance(tag, str) else None
+    if not match or int(match[1]) > 2**53 - 1:
+        raise ExportError("Тег AnimateFX несовместим с форматом серверного экспорта.")
+    return tag[1:]
 
 
 def _limited_string(value, limit):
@@ -89,6 +104,7 @@ def download_filename(cartoon, extension):
 
 def write_cartoon_archive(cartoon):
     """Return a seekable ZIP32 spool, closed by caller/FileResponse."""
+    editor_version = pinned_editor_version()
     frames = cartoon.frames_data
     if not isinstance(frames, list) or not 1 <= len(frames) <= MAX_FRAMES:
         raise ExportError('Нет кадров или превышен лимит формата.')
@@ -102,7 +118,7 @@ def write_cartoon_archive(cartoon):
     title = _limited_string(cartoon.title, 100)
     metadata = {
         'format_version': FORMAT_VERSION,
-        'editor': {'name': 'Animate FX', 'version': EDITOR_VERSION},
+        "editor": {"name": "Animate FX", "version": editor_version},
         'title': title if title.strip() else f'Мульт {cartoon.pk}',
         'description': _limited_string(cartoon.description, 1000),
         'tags': [tag for value in tags[:20]

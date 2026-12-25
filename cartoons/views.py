@@ -64,7 +64,7 @@ def _str_field(body, name):
 from django.views.decorators.http import require_POST, require_GET
 from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.cache import never_cache
-from .ppaaaaa_export import ExportError, download_filename, write_cartoon_archive
+from .ppaaaaa_export import EXTENSIONS, ExportError, download_filename, write_cartoon_archive
 from django.db.models import (
     Count, Q, F, Case, When, Value, IntegerField, OuterRef, Subquery,
 )
@@ -583,6 +583,7 @@ def detail(request, pk):
     }
     if cartoon.frame_count:
         context["frame_count"] = _frames_count(cartoon)
+        context["file_extensions"] = EXTENSIONS
         context["frame_version"] = cartoon.updated_at.isoformat()
         context['can_download_cartoon'] = (
             request.user.is_authenticated and
@@ -608,8 +609,8 @@ def download_cartoon(request, pk):
     if not user.is_superuser:
         allowed = allowed.filter(author_id=user.pk)
     get_object_or_404(allowed.only('pk'), pk=pk)
-    extension = request.POST.get('extension', '.ppaaaaa')
-    if extension not in ('.ppaaaaa', '.2p5a'):
+    extension = request.POST.get("extension", EXTENSIONS[0])
+    if extension not in EXTENSIONS:
         return HttpResponse('Недопустимое расширение.', status=400)
     limited = ratelimit.hit(request, 'cartoon_download')
     if limited:
@@ -1669,6 +1670,7 @@ def editor(request, pk=None):
         'page_theme': _user_theme(request.user),
         'frame_backgrounds': frame_backgrounds,
         'initial_ink': initial_ink,
+        "file_extensions": EXTENSIONS,
     }
     if cartoon and cartoon.frame_count:
         context['frames'] = cartoon.frames_data
@@ -2452,5 +2454,6 @@ def update_description(request):
 @require_GET
 def panetix(request):
     return render(request, 'cartoons/panetix.html', {
+        "file_extensions": EXTENSIONS,
         'page_theme': _user_theme(request.user),
     })

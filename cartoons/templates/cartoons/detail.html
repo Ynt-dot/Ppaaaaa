@@ -38,12 +38,15 @@
                     <input type="range" id="frame-slider" disabled class="form-range" min="0" max="0" value="0">
                     <span id="frame-counter">0 / 0</span>
                 </div>
-                <div class="d-flex align-items-center gap-2">
+                <div class="d-flex align-items-center gap-2 flex-wrap">
                     <button id="play-pause-btn" disabled class="btn btn-github">▶️ Воспроизвести</button>
                     {% if can_download_cartoon %}
-                    <form method="post" action="{% url 'download_cartoon' cartoon.pk %}" class="d-inline">
+                    <form method="post" action="{% url 'download_cartoon' cartoon.pk %}" class="d-flex gap-1 flex-wrap">
                         {% csrf_token %}
-                        <button id="download-cartoon" class="btn btn-outline-secondary" type="submit">Скачать .ppaaaaa</button>
+                        <select name="extension" class="form-select w-auto" aria-label="Расширение файла">
+                            {% for ext in file_extensions %}<option value="{{ ext }}">{{ ext }}</option>{% endfor %}
+                        </select>
+                        <button id="download-cartoon" class="btn btn-outline-secondary" type="submit">Скачать</button>
                     </form>
                     {% endif %}
                     <span class="views-tooltip ms-auto text-muted"

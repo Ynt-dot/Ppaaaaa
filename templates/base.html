@@ -17,6 +17,9 @@
     <link rel="icon" type="image/png" href="{% static_v 'favicon.png' %}">
 </head>
 <body>
+    {% if request.META.runlocal.label %}
+        <div class="bg-warning text-dark text-center small">{{ request.META.runlocal.label }}</div>
+    {% endif %}
     <nav class="navbar navbar-expand-lg pb-0">
         {% if page_theme == 'scary' %}
         <!-- Хэллоуинский паук на нитке (анимация в style.css) -->

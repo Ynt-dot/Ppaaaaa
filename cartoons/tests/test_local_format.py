@@ -8,6 +8,7 @@ from unittest.mock import patch
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from django.conf import settings
 from django.contrib.auth.models import User
 from django.contrib.staticfiles import finders
 from django.contrib.staticfiles.views import serve
@@ -15,7 +16,25 @@ from django.test import TestCase, SimpleTestCase, RequestFactory, Client
 from django.urls import reverse
 
 from cartoons.models import Cartoon
+from cartoons.ppaaaaa_export import EXTENSIONS, ExportError, pinned_editor_version
 from cartoons.tests.helpers import PNG_FRAME
+
+
+class ExportVersionTests(SimpleTestCase):
+    def test_requires_matching_canonical_pin(self):
+        with TemporaryDirectory() as root, self.settings(BASE_DIR=Path(root)):
+            lock = Path(root) / "components.json"
+            with self.assertRaises(ExportError):
+                pinned_editor_version()
+            for tag in ("v1.0.0", "v1.0.72", "v1.1.0", "v2.0.0", "1.0.1",
+                        "v1.0", "v1.0.01", "v1.0.9007199254740992", None):
+                lock.write_text(json.dumps({"components": {"AnimateFX": {"tag": tag}}}))
+                with self.subTest(tag=tag):
+                    if tag in ("v1.0.0", "v1.0.72"):
+                        self.assertEqual(pinned_editor_version(), tag[1:])
+                    else:
+                        with self.assertRaises(ExportError):
+                            pinned_editor_version()
 
 
 class LocalFormatTests(TestCase):
@@ -50,13 +69,13 @@ class LocalFormatTests(TestCase):
         self.assertContains(response, 'id="import-file"')
         self.assertContains(response, 'id="export-file"')
         self.assertContains(response, 'id="file-extension"')
-        self.assertContains(response, 'accept=".ppaaaaa,.2p5a"')
+        self.assertContains(response, 'accept=".ppaaaaa,.2p5a,.tpfa,.pp5a,.ppfa"')
         self.assertContains(response, 'value=".ppaaaaa" selected')
         self.assertContains(response, 'value=".2p5a"')
         self.assertContains(response, 'animatefx/editor.js')
         response = self.client.get(reverse('panetix'))
         self.assertContains(response, 'id="panetix-file"')
-        self.assertContains(response, 'accept=".ppaaaaa,.2p5a"')
+        self.assertContains(response, 'accept=".ppaaaaa,.2p5a,.tpfa,.pp5a,.ppfa"')
         self.assertContains(response, 'panetix/player.js')
 
     def test_single_frame(self):
@@ -103,6 +122,16 @@ class LocalFormatTests(TestCase):
         self.assertContains(self.client.get(url), 'id="download-cartoon"')
         self._assert_download(self.client.post(endpoint, {'extension': '.2p5a'}), '.2p5a')
 
+    def test_all_download_extensions(self):
+        self.client.force_login(self.owner)
+        page = self.client.get(reverse("detail", args=[self.cartoon.pk]))
+        endpoint = reverse("download_cartoon", args=[self.cartoon.pk])
+        self.assertEqual(EXTENSIONS, (".ppaaaaa", ".2p5a", ".tpfa", ".pp5a", ".ppfa"))
+        for extension in EXTENSIONS:
+            with self.subTest(extension=extension):
+                self.assertContains(page, f'<option value="{extension}">{extension}</option>')
+                self._assert_download(self.client.post(endpoint, {"extension": extension}), extension)
+
     def _assert_download(self, response, extension):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response['Content-Type'], 'application/zip')
@@ -115,6 +144,8 @@ class LocalFormatTests(TestCase):
                 self.assertEqual(z.namelist(), ['metadata.json', 'frames/000001.png'])
                 metadata = json.loads(z.read('metadata.json'))
                 self.assertEqual(metadata['format_version'], '1.0')
+                lock = json.loads((settings.BASE_DIR / "components.json").read_text(encoding="utf-8"))
+                self.assertEqual("v" + metadata["editor"]["version"], lock["components"]["AnimateFX"]["tag"])
                 self.assertEqual(metadata['title'], 'Local format')
                 self.assertEqual(metadata['description'], 'description')
                 self.assertEqual(metadata['fps'], 12)

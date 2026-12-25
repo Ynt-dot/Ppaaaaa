@@ -6,9 +6,9 @@
 {% endblock %}
 {% block content %}
 <main class="panetix-player">
-    <h1 class="h3">Panetix <small class="text-muted">1.0.3</small></h1>
-    <label for="panetix-file" class="form-label">Открыть мульт (.ppaaaaa / .2p5a)</label>
-    <input id="panetix-file" class="form-control mb-3" type="file" accept=".ppaaaaa,.2p5a">
+    <h1 class="h3">Panetix <small class="text-muted" id="px-version"></small></h1>
+    <label for="panetix-file" class="form-label">Открыть мульт ({{ file_extensions|join:" / " }})</label>
+    <input id="panetix-file" class="form-control mb-3" type="file" accept="{{ file_extensions|join:',' }}">
     <p id="panetix-status" role="status">Выберите файл. Он не отправляется на сайт.</p>
     <div class="card shadow mb-3">
         <div class="panetix-stage">
