@@ -1,0 +1,16 @@
+{% if editor_theme %}
+<label for="editor-theme" class="form-label">Тема редактора</label>
+<select id="editor-theme" class="form-select mb-2" data-url="{% url 'editor_theme' %}">
+    <option value="site" {% if editor_theme == "site" %}selected{% endif %}>Как на сайте</option>
+    <option value="default" {% if editor_theme == "default" %}selected{% endif %}>Стандартная</option>
+    <option value="scary" {% if editor_theme == "scary" %}selected{% endif %}>Страшная</option>
+</select>
+<p id="theme-status" class="small" role="status"></p>
+{% endif %}
+{% if continuation_of_title %}
+<p>Вы рисуете продолжение мульта "{{ continuation_of_title }}". Нарисованные кадры добавлены в начало - дорисуйте продолжение и сохраните как новый мульт.</p>
+{% if user.is_authenticated %}<p>Скачать продолжение можно после публикации.</p>{% endif %}
+{% endif %}
+{% if not user.is_authenticated %}
+<p>Рекомендуем <a href="{% url 'register' %}">зарегистрироваться</a>. Мульты гостей сохраняются как анонимные. После входа можно редактировать свои мульты, сохранять их в файлы .ppaaaaa и открывать локальные файлы.</p>
+{% endif %}

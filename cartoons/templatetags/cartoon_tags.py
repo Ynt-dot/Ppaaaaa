@@ -17,6 +17,46 @@ register = template.Library()
 
 
 @register.simple_tag(takes_context=True)
+def legacy_afx(context):
+    """Temporary bridge for the verified, immutable v1.0.2 standalone markup."""
+    request = context["request"]
+    html = (settings.BASE_DIR / "components/AnimateFX/web/index.html").read_text(encoding="utf-8")
+    body = html.split("</header>", 1)[1].split("<script", 1)[0]
+    if not request.user.is_authenticated:
+        start = body.rindex('<div class="tool-group">', 0, body.index('id="import-file"'))
+        body = body[:start] + body[body.index("</div>", start) + 6:]
+    else:
+        body = body.replace(".ppaaaaa,.2p5a", ",".join(context["file_extensions"]))
+    if not request.user.is_authenticated or context.get("continuation_of"):
+        start = body.index('<label for="file-extension"')
+        body = body[:start] + body[body.index("</select>", start) + 9:]
+        start = body.index('<button type="button" class="btn btn-outline-light" id="export-file"')
+        body = body[:start] + body[body.index("</button>", start) + 9:]
+    scary = context["page_theme"] == "scary"
+    if scary:
+        for before, after in zip(("#81d9ff", "#238b57", "#f9d487", "#be2949"),
+                                 ("#ff7518", "#6b2d8c", "#7fff00", "#8a0303")):
+            body = body.replace(before, after)
+        for title, color in zip(("Ледяной голубой", "Хвойный зелёный", "Золотой", "Клюквенный"),
+                                ("Оранжевый", "Фиолетовый", "Ядовито-зелёный", "Бордовый")):
+            body = body.replace(f'title="{title}"', f'title="{color}"')
+    if context.get("initial_ink") == "#000000":
+        body = body.replace('data-color="#ffffff" style="background: #ffffff;" title="Белый"',
+                            'data-color="#000000" style="background: #000000;" title="Чёрный"')
+    label = "Выпустить в ночь" if scary else "Подарить миру"
+    body = body.replace("Отмена</button>", 'Отмена</button><button type="button" '
+                        f'class="btn btn-primary" id="confirm-save">{label}</button>')
+    # Insert escaped data only after all transformations of trusted static HTML.
+    before, after = body.split('data-owner="local" data-project="standalone"', 1)
+    rest, keys = after.split('<p><strong>Горячие клавиши', 1)
+    info = render_to_string("cartoons/_editor_information.html", context.flatten(), request=request)
+    return format_html('{}data-owner="{}" data-project="{}/{}"{}{}<p><strong>Горячие клавиши{}',
+                       mark_safe(before), request.user.pk or "guest",
+                       getattr(context.get("cartoon"), "pk", "new"), context.get("continuation_of", 0),
+                       mark_safe(rest), mark_safe(info), mark_safe(keys))
+
+
+@register.simple_tag(takes_context=True)
 def legacy_px(context):
     """Reuse the locked 1.0.4 UI until a release with PX API is pinned."""
     html = (settings.BASE_DIR / "components/Panetix/web/index.html").read_text(encoding="utf-8")

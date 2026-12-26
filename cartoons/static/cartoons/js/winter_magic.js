@@ -4,8 +4,10 @@
     let typed = [];
     let flying = false;
     document.addEventListener('keydown', function (e) {
-        if (e.ctrlKey || e.metaKey || e.altKey || e.target.isContentEditable ||
-            ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) {
+        const target = e.composedPath()[0];
+        if (document.documentElement.dataset.siteTheme === "scary" ||
+            e.ctrlKey || e.metaKey || e.altKey || target.isContentEditable ||
+            ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) {
             typed = [];
             return;
         }

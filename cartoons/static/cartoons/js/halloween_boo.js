@@ -33,7 +33,8 @@
     }
 
     document.addEventListener('keydown', function (e) {
-        if (e.ctrlKey || e.metaKey || e.altKey || isTyping(e.target)) {
+        if (document.documentElement.dataset.siteTheme !== "scary" ||
+            e.ctrlKey || e.metaKey || e.altKey || isTyping(e.composedPath()[0])) {
             typed = [];
             return;
         }

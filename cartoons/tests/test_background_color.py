@@ -124,12 +124,12 @@ class EditorInitialBackgroundTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user('bg_author2', password='x')
 
-    def test_new_cartoon_starts_black_with_white_ink(self):
+    def test_new_cartoon_starts_white_with_black_ink(self):
         resp = self.client.get(reverse('editor_create'))
-        self.assertEqual(resp.context['frame_backgrounds'], [BLACK])
-        self.assertEqual(resp.context['initial_ink'], WHITE)
+        self.assertEqual(resp.context['frame_backgrounds'], [WHITE])
+        self.assertEqual(resp.context['initial_ink'], BLACK)
         self.assertContains(
-            resp, 'class="color-btn ink-color active" data-color="#ffffff"')
+            resp, 'class="color-btn ink-color active" data-color="#000000"')
 
     def test_edit_starts_with_own_backgrounds(self):
         cartoon = Cartoon.objects.create(

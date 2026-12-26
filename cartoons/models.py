@@ -285,12 +285,21 @@ class UserPreference(models.Model):
                                 related_name='preference')
     scary_theme_allowed = models.BooleanField(default=False)
     pumpkin_badge_allowed = models.BooleanField(default=False)
+    editor_theme = models.CharField(max_length=10, default="site", choices=[
+        ("site", "Как на сайте"), ("default", "Стандартная"), ("scary", "Страшная")])
+
     profile_theme = models.CharField(
         max_length=10, default='default',
         choices=[('default', 'По умолчанию'), ('scary', 'Страшная')])
     profile_badge = models.CharField(
         max_length=10, default='none',
         choices=[('none', 'Без значка'), ('pumpkin', 'Тыква')])
+
+    @property
+    def effective_editor_theme(self):
+        if self.scary_theme_allowed and self.editor_theme != "site":
+            return self.editor_theme
+        return self.effective_theme
 
     @property
     def effective_theme(self):
@@ -307,6 +316,10 @@ class UserPreference(models.Model):
                 condition=models.Q(profile_theme='default') | models.Q(
                     profile_theme='scary', scary_theme_allowed=True),
                 name='allowed_profile_theme'),
+            models.CheckConstraint(
+                condition=models.Q(editor_theme="site") | models.Q(
+                    editor_theme__in=["default", "scary"], scary_theme_allowed=True),
+                name="allowed_editor_theme"),
             models.CheckConstraint(
                 condition=models.Q(profile_badge='none') | models.Q(
                     profile_badge='pumpkin', pumpkin_badge_allowed=True),

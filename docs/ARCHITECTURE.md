@@ -114,7 +114,8 @@ cartoons/                  # единственное Django-приложени�
   management/commands/delete_unverified_users.py  # чистка неподтверждённых аккаунтов
   frame_uploads.py          # временная загрузка PNG
   ppaaaaa_export.py         # выдача архива опубликованного мульта
-  static/cartoons/js/editor-publish.js # передача кадров на сервер
+  static/cartoons/js/animatefx-adapter.js # AFX API 1.1, темы и публикация
+  static/cartoons/js/editor-publish.js # только закреплённый v1.0.2
   static/cartoons/js/comments.js # блок комментариев (страница мульта, конкурсы)
   templates/cartoons/            # шаблоны страниц
 components/AnimateFX/web/editor.js  # рисование, покадровый редактор
@@ -168,14 +169,9 @@ Django формирует страницы по шаблонам сайта. А�
 используются при отдельном запуске компонентов. При изменении разметки
 сверяйте обе версии интерфейса и [инструкцию подключения](COMPONENTS.md).
 
-- В `editor.html` выбор `page_theme` определяет дополнительные кнопки
-  `.color-btn`. Редактор читает `data-color` и меняет контрастные чернила
-  при смене фона. Палитра задаёт инструменты рисования, не ограничивая
-  цвета импортированных PNG.
-- При правке и продолжении Django передаёт исходные кадры через
-  `frames|json_script:"frames-data"` и `framesData`. Черновики хранятся
-  в IndexedDB браузера. Для публикации `editor-publish.js` предоставляет
-  `window.frameTransport` с методами `begin`, `part` и `finish`.
+- Для AFX API 1.1 Django передаёт через `json_script` конфигурацию afx-config с кадрами, фонами, параметрами проекта и ревизией. Адаптер собирает AnimationSource, разрешая ссылки на оригиналы только при правке с ревизией. Для гостей отключены локальные файлы, для продолжения - экспорт. Черновики IndexedDB разделены по владельцу, мульту и исходнику продолжения.
+- Адаптер передаёт palette, onionTint и defaultBackground. Выбор темы сохраняется через POST /editor/theme/ с CSRF. См. [правила доступа](OPERATIONS.md).
+- Адаптер передаёт transport с методами begin, part и finish. AFX повторяет только временно неудачные части. Адаптер сверяет verified_frames и адрес перехода. Если автор продолжил рисовать, страница остаётся открытой. Старый window.frameTransport используется только для v1.0.2.
 - [Общая оболочка PX](../cartoons/templates/cartoons/_px.html) и [_px_scripts.html](../cartoons/templates/cartoons/_px_scripts.html) обслуживают локальную страницу и опубликованный мульт. Права, форма POST с CSRF и статистика принадлежат Django. Для нового PX используются слоты actions и statistics. Тег legacy_px нужен временно для закреплённого v1.0.4.
 - Для PX API 1.0 Django читает первые 24 байта PNG первого кадра через SQL Substr, чтобы передать размеры без дополнительного HTTP-запроса. [Адаптер](../cartoons/static/cartoons/js/panetix-adapter.js) формирует AnimationSource. Он проверяет адрес, ограничивает тело ответа 32 МиБ, передаёт сигнал отмены и проверяет X-Frame-Background. Ответ 409 означает смену ревизии. Буфер и перемотка принадлежат PX. См. [проверки](COMPONENTS.md#panetix-и-px-api-10).
 
@@ -739,8 +735,7 @@ search_tag_mode`, кнопка-переключатель `#search-mode-btn`
   GET без `pk` подхватывает `?continue=`, подгружает `frames_data`
   исходного мульта как отправную точку (`context["frames"]`,
   тот же механизм, что и для редактирования своего мульта) и кладёт
-  `continuation_of` в контекст. `editor.html` рендерит его в скрытое
-  поле формы. При завершении публикации `finish()` отправляет данные
+  `continuation_of` в контекст. Адаптер получает его из afx-config, закреплённый редактор - из скрытого поля формы. При завершении публикации `finish()` отправляет данные
   на текущий путь с параметрами запроса. Для продолжения сохраняется
   `?continue=<pk>`.
 - На POST `continuation_of` читается из тела запроса и проставляется

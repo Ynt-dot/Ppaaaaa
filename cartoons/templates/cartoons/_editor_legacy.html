@@ -1,0 +1,14 @@
+{% load cartoon_tags %}
+{# Only for pinned AFX 1.0.2. The controls come from the release itself. #}
+<form method="post" id="editor-form" class="d-none" data-upload-url="{% url 'editor_upload' %}"{% if cartoon %} data-revision="{{ cartoon.updated_at.isoformat }}"{% endif %}>
+            {% csrf_token %}
+            <input type="hidden" name="title" id="title-input">
+            <input type="hidden" name="fps" id="fps-input">
+            <input type="hidden" name="tags" id="tags-input">
+            <input type="hidden" name="description" id="description-input">
+            <input type="hidden" name="frame_backgrounds" id="frame-backgrounds-input">
+            {% if continuation_of %}
+            <input type="hidden" name="continuation_of" value="{{ continuation_of }}">
+            {% endif %}
+        </form>
+{% legacy_afx %}

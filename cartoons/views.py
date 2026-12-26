@@ -1465,17 +1465,37 @@ def _is_background_save(request):
     return request.headers.get('X-Requested-With') == 'XMLHttpRequest'
 
 
+@login_required
+@require_POST
+def update_editor_theme(request):
+    choice = request.POST.get("theme")
+    if choice not in ("site", "default", "scary"):
+        return JsonResponse({"error": "Неизвестная тема"}, status=400)
+    allowed = UserPreference.objects.filter(user=request.user, scary_theme_allowed=True)
+    if not allowed.update(editor_theme=choice):
+        return JsonResponse({"error": "Тема недоступна"}, status=403)
+    return JsonResponse({"theme": UserPreference.objects.get(user=request.user).effective_editor_theme})
+
+
+def _editor_context(request):
+    pref = getattr(request.user, "preference", None)
+    local = request.META.get("runlocal")
+    return {
+        "page_theme": pref.effective_editor_theme if pref else "default",
+        "editor_theme": pref.editor_theme if pref and pref.scary_theme_allowed else None,
+        "afx_component": bool(isinstance(local, dict) and local.get("local_afx")) or
+                         (settings.BASE_DIR / "components/AnimateFX/web/animate-fx.js").is_file(),
+        "file_extensions": EXTENSIONS,
+    }
+
+
 def _editor_error(request, cartoon, message, status=400):
     """Ошибка сохранения мульта. Фоновому сохранению - JSON: редактор
     покажет сообщение, а нарисованное останется на месте. Обычной
     отправке формы - страница редактора с ошибкой, как раньше."""
     if _is_background_save(request):
         return JsonResponse({'error': message}, status=status)
-    return render(request, 'cartoons/editor.html', {
-        'cartoon': cartoon,
-        'page_theme': _user_theme(request.user),
-        'error': message,
-    }, status=429 if status == 429 else 200)
+    return _render_editor(request, cartoon, error=message, status=429 if status == 429 else 200)
 
 
 def editor(request, pk=None):
@@ -1675,27 +1695,30 @@ def editor(request, pk=None):
             return JsonResponse(result)
         return redirect('detail', pk=cartoon.pk)
 
+    return _render_editor(request, cartoon, continuation_source)
+
+
+def _render_editor(request, cartoon, continuation_source=None, error=None, status=200):
     # Фоны кадров при открытии редактора: у правки - свои, у
     # продолжения - как у оригинала (его кадры нарисованы под те фоны),
-    # у нового мульта единственный пустой кадр - чёрный.
+    # у нового мульта первый фон выбирается по теме редактора.
+    context = _editor_context(request)
     if cartoon and cartoon.frame_count:
         frame_backgrounds = cartoon.frame_backgrounds_full()
     elif continuation_source:
         frame_backgrounds = continuation_source.frame_backgrounds_full()
     else:
-        frame_backgrounds = [BACKGROUND_BLACK]
+        frame_backgrounds = [BACKGROUND_BLACK if context["page_theme"] == "scary" else BACKGROUND_WHITE]
     # Цвет "чернил" в палитре - контрастный к фону первого кадра;
     # рендерится сразу выбранным, чтобы не зависеть от JS.
     initial_ink = (BACKGROUND_WHITE if frame_backgrounds[0] == BACKGROUND_BLACK
                    else BACKGROUND_BLACK)
 
-    context = {
+    context.update({
         'cartoon': cartoon,
-        'page_theme': _user_theme(request.user),
         'frame_backgrounds': frame_backgrounds,
         'initial_ink': initial_ink,
-        "file_extensions": EXTENSIONS,
-    }
+    })
     if cartoon and cartoon.frame_count:
         context['frames'] = cartoon.frames_data
     elif continuation_source:
@@ -1703,11 +1726,22 @@ def editor(request, pk=None):
         context['continuation_of'] = continuation_source.pk
         context['continuation_of_title'] = continuation_source.title
 
-    # Добавляем флаг для анонимов, чтобы показать модальное окно
-    if not request.user.is_authenticated and not pk:
-        context['show_anon_modal'] = True
+    if context["afx_component"]:
+        origin = cartoon or continuation_source
+        width, height = _frame_size(origin.pk) if context.get("frames") else (3000, 2000)
+        context["afx_config"] = {
+            "owner": str(request.user.pk or "guest"),
+            "project": f"{cartoon.pk if cartoon else 'new'}/{context.get('continuation_of', 0)}",
+            "continuation": context.get("continuation_of"),
+            "revision": cartoon.updated_at.isoformat() if cartoon else "",
+            "frames": context.get("frames", []), "backgrounds": frame_backgrounds,
+            "width": width, "height": height, "fps": origin.fps if origin else 10,
+            "metadata": {"title": cartoon.title, "description": cartoon.description,
+                         "tags": cartoon.tags} if cartoon else {},
+        }
 
-    return render(request, 'cartoons/editor.html', context)
+    context["error"] = error
+    return render(request, "cartoons/editor.html", context, status=status)
 
 
 class RateLimitedPasswordResetView(PasswordResetView):
@@ -2383,6 +2417,7 @@ def manage_appearance(request, username):
     }
     if theme == '0':
         changes['profile_theme'] = 'default'
+        changes['editor_theme'] = 'site'
     if badge == '0':
         changes['profile_badge'] = 'none'
     UserPreference.objects.filter(user=target).update(**changes)

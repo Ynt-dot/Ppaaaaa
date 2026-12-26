@@ -10,8 +10,8 @@
     <link href="{% static 'cartoons/css/bootstrap-icons.min.css' %}" rel="stylesheet">
     <link href="{% static 'cartoons/css/fonts.css' %}" rel="stylesheet">
     <link href="{% static_v 'cartoons/css/style.css' %}" rel="stylesheet">
-    {% if page_theme != 'scary' %}
-    <link href="{% static_v 'cartoons/css/winter.css' %}" rel="stylesheet">
+    {% if page_theme != 'scary' or editor_theme %}
+    <link id="winter-style" href="{% static_v 'cartoons/css/winter.css' %}" rel="stylesheet" {% if page_theme == 'scary' %}media="not all"{% endif %}>
     {% endif %}
     {% block extra_head %}{% endblock %}
     <link rel="icon" type="image/png" href="{% static_v 'favicon.png' %}">
@@ -21,7 +21,7 @@
         <div class="bg-warning text-dark text-center small">{{ request.META.runlocal.label }}</div>
     {% endif %}
     <nav class="navbar navbar-expand-lg pb-0">
-        {% if page_theme == 'scary' %}
+        {% if page_theme == 'scary' or editor_theme %}
         <!-- Хэллоуинский паук на нитке (анимация в style.css) -->
         <div class="hw-spider" aria-hidden="true">
             <div class="hw-spider-thread"></div>
@@ -38,14 +38,16 @@
                 <circle class="hw-spider-eye" cx="21.7" cy="12" r="1.1"/>
             </svg>
         </div>
-        {% else %}
+        {% endif %}
+        {% if page_theme != 'scary' or editor_theme %}
         <div class="winter-ornament" aria-hidden="true">❄</div>
         {% endif %}
         <div class="container pb-2">
             <a class="navbar-brand" href="{% url 'index' %}">
-                {% if page_theme == 'scary' %}
-                <img src="{% static 'cartoons/images/Logo-halloween.png' %}" alt="Logo" height="70">
-                {% else %}
+                {% if page_theme == 'scary' or editor_theme %}
+                <img class="scary-logo" src="{% static 'cartoons/images/Logo-halloween.png' %}" alt="Logo" height="70">
+                {% endif %}
+                {% if page_theme != 'scary' or editor_theme %}
                 <span class="winter-logo"><img src="{% static 'cartoons/images/Logo.png' %}" alt="Logo" height="70"><span class="winter-logo-hat" aria-hidden="true"></span></span>
                 {% endif %}
             </a>
@@ -383,9 +385,10 @@
         })();
     </script>
     <script src="{% static_v 'cartoons/js/search_bar.js' %}" data-search-url="{% url 'search' %}" data-set-mode-url="{% url 'set_search_tag_mode' %}" data-authenticated="{{ user.is_authenticated|yesno:'1,0' }}"></script>
-    {% if page_theme == 'scary' %}
+    {% if page_theme == 'scary' or editor_theme %}
     <script src="{% static_v 'cartoons/js/halloween_boo.js' %}"></script>
-    {% else %}
+    {% endif %}
+    {% if page_theme != 'scary' or editor_theme %}
     <script src="{% static_v 'cartoons/js/winter_magic.js' %}"></script>
     {% endif %}
     {% block hw_sparks %}

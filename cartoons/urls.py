@@ -17,6 +17,7 @@ urlpatterns = [
          name='set_search_tag_mode'),
     path('panetix/', views.panetix, name='panetix'),
     path("editor/upload/", frame_uploads.stage, name="editor_upload"),
+    path("editor/theme/", views.update_editor_theme, name="editor_theme"),
     path('new/', views.editor, name='editor_create'),
     path('edit/<int:pk>/', views.editor, name='editor_edit'),
     path("cartoon/<int:pk>/frames/", views.cartoon_frame, name="cartoon_frame"),

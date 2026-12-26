@@ -48,6 +48,11 @@ class RunLocalTests(SimpleTestCase):
             lock[repo] = {"tag": "v1.0.0"}
             for folder, data in ((pinned, "pinned"), (working, "local")):
                 folder.mkdir(parents=True)
+                if repo == "AnimateFX" and folder == working:
+                    (folder / "vendor").mkdir()
+                    for asset in ("template.js", "animate-fx.js", "vendor/bootstrap.min.css",
+                                  "vendor/bootstrap-icons.min.css"):
+                        (folder / asset).write_text(data)
                 if repo == "Panetix" and folder == working:
                     (folder / "vendor").mkdir()
                     for asset in ("template.js", "panetix-player.js", "vendor/bootstrap.min.css"):
